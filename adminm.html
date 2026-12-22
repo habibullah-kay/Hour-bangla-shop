@@ -111,7 +111,7 @@ const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJ
 // admin logged in, closing the tab clears it, and leaving the tab locks
 // (visibilitychange handler at the bottom signs out). The shop's own
 // localStorage session is separate and untouched.
-const sb=window.supabase?supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:true,storage:window.sessionStorage,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'haur-admin-session'}}):null;
+const sb=window.supabase?supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:true,storage:window.localStorage,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'haur-admin-session'}}):null;
 let loggedIn=false,explicitLogin=false,products=[],orders=[],accounts=[],acctNote='';
 // pendingOps: saves in flight. Leaving the tab must not kill them (see lock
 // code at the bottom): the panel hides at once, sign-out waits for the save.
@@ -357,14 +357,14 @@ loggedIn=false;explicitLogin=false;products=[];orders=[];accounts=[];acctNote=''
 hidePanelForLock();
 $('who').textContent='';$('toplogout').innerHTML='';
 ['stats','recent','prodlist','ordlist','acctlist','ofilter'].forEach(id=>{let el=$(id);if(el)el.innerHTML=''});
-try{sessionStorage.removeItem('haur-admin-nav-away')}catch(e){}
+try{localStorage.removeItem('haur-admin-nav-away')}catch(e){}
 if(sb)sb.auth.signOut({scope:'local'}).catch(()=>{})}
 function requestLock(){
 if(filePicking||(!loggedIn&&!explicitLogin))return;
 lockPending=true;hidePanelForLock();
 if(lockTimer)clearTimeout(lockTimer);
 lockTimer=setTimeout(()=>{lockTimer=null;
-if(document.visibilityState=='hidden')finishLock()},900)}
+if(document.visibilityState=='hidden')finishLock()},3000)}
 function maybeLockAfterSave(){if(lockPending&&pendingOps==0&&!lockTimer)finishLock()}
 document.addEventListener('visibilitychange',()=>{
 if(document.visibilityState=='hidden')requestLock();
@@ -374,7 +374,7 @@ window.addEventListener('pagehide',()=>{
 // hidden event just scheduled. The flag distinguishes coming back from
 // another page in this tab (lock) from a reload (stay logged in).
 if(lockTimer){clearTimeout(lockTimer);lockTimer=null}
-try{sessionStorage.setItem('haur-admin-nav-away','1')}catch(e){}});
+try{localStorage.setItem('haur-admin-nav-away',String(Date.now()))}catch(e){}});
 window.addEventListener('pageshow',e=>{
 // Back/forward cache restore after leaving this page: lock, unless the
 // leave was only the file picker.
@@ -385,13 +385,21 @@ if(e.persisted&&!filePicking&&(loggedIn||explicitLogin))finishLock()});
 if(!sb||/type=recovery/.test(location.hash))return;
 let navType='navigate';
 try{let nav=performance.getEntriesByType('navigation')[0];if(nav)navType=nav.type}catch(e){}
-let away=false;
-try{away=sessionStorage.getItem('haur-admin-nav-away')=='1';
-sessionStorage.removeItem('haur-admin-nav-away')}catch(e){}
-if(away&&navType!='reload'){
+let awayAt=0;
+try{awayAt=parseInt(localStorage.getItem('haur-admin-nav-away')||'0',10)||0;
+localStorage.removeItem('haur-admin-nav-away')}catch(e){}
+// Mobile Chrome often reports a refresh as 'navigate', not 'reload', and
+// the unload can take a while: any return within 20s of pagehide is a
+// refresh, not leaving. Only a later same-tab return locks.
+let r=await sb.auth.getSession();
+let hasSession=!!(r&&r.data&&r.data.session);
+// Restore ONLY for a refresh: reload, or pagehide moments ago (mobile
+// Chrome reports refresh as 'navigate'). A stale/no flag means the tab
+// was closed or left, so lock even though localStorage kept the session.
+let isRefresh=navType=='reload'||(awayAt&&(Date.now()-awayAt)<=20000);
+if(hasSession&&!isRefresh){
 await sb.auth.signOut({scope:'local'}).catch(()=>{});
 $('lmsg').textContent='আবার পাসওয়ার্ড দিয়ে লগইন করুন।';return}
-let r=await sb.auth.getSession();
 let user=r&&r.data&&r.data.session&&r.data.session.user;
 if(user){explicitLogin=true;checkAdmin(user)}})();
 </script></body></html>
