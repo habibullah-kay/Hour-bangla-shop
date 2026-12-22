@@ -131,7 +131,7 @@ async function checkAdmin(user){if(!explicitLogin)return;let m=$('lmsg');
 let r=await sb.rpc('is_admin');
 if(r.error||r.data!==true){m.textContent='এই অ্যাকাউন্ট অ্যাডমিন নয়।';await sb.auth.signOut();return}
 showPanel(user)}
-function showPanel(user){if(!user||loggedIn)return;loggedIn=true;
+function showPanel(user){if(!user||loggedIn||!explicitLogin)return;loggedIn=true;
 $('loginbox').style.display='none';$('resetbox').style.display='none';$('panel').style.display='block';
 $('who').textContent=user.email||'';$('toplogout').innerHTML='<a href="#" onclick="logout(event)">লগআউট</a>';
 loadAll();loadSettings()}
@@ -271,5 +271,21 @@ let r=await sb.auth.updateUser({password});
 m.textContent=r.error?('হয়নি: '+r.error.message):'পাসওয়ার্ড বদল হয়েছে ✔';if(!r.error)$('cpass').value=''}
 if(sb){let recovery=/type=recovery/.test(location.hash);
 sb.auth.onAuthStateChange(ev=>{if(ev=='PASSWORD_RECOVERY'||recovery){$('loginbox').style.display='none';$('resetbox').style.display='block'}})}
+// Leaving the tab/app locks admin at once: panel hidden, data cleared, local
+// session dropped. Refresh/reopen already requires password (persistSession
+// is false + explicitLogin guard). Image picker is part of admin work, so a
+// hide caused by choosing a product photo does not lock.
+let filePicking=false;
+document.addEventListener('click',e=>{if(e.target&&e.target.id=='pfile')filePicking=true},true);
+window.addEventListener('focus',()=>{setTimeout(()=>{filePicking=false},600)});
+function lockAdmin(){if(filePicking||(!loggedIn&&!explicitLogin))return;
+loggedIn=false;explicitLogin=false;products=[];orders=[];accounts=[];acctNote='';
+$('panel').style.display='none';$('resetbox').style.display='none';$('loginbox').style.display='block';
+$('who').textContent='';$('toplogout').innerHTML='';$('lpass').value='';
+['stats','recent','prodlist','ordlist','acctlist'].forEach(id=>{let el=$(id);if(el)el.innerHTML=''});
+$('lmsg').textContent='ট্যাব থেকে বের হয়েছিলেন — আবার পাসওয়ার্ড দিয়ে লগইন করুন।';
+if(sb)sb.auth.signOut({scope:'local'}).catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden')lockAdmin()});
+window.addEventListener('pagehide',lockAdmin);
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 </script></body></html>
