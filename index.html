@@ -106,12 +106,15 @@ let r=await sb.from('orders').select('order_id,product_name,status,created_at').
 myorders.innerHTML=r.error?esc(r.error.message):((r.data||[]).map(o=>`<p>${esc(o.order_id)} • ${esc(o.product_name)} • ${esc(o.status)}</p>`).join('')||'এখনো অর্ডার নেই')}
 async function order(){if(!cart.length){msg.textContent='কার্ট খালি';return}
 if(!nm.value.trim()||!mb.value.trim()){msg.textContent='নাম ও মোবাইল দিন';return}
-let oid=String(Math.floor(1000000000+Math.random()*9000000000));
+if(!sb){msg.textContent='সংযোগ নেই, কল করুন: '+PHONE;return}
+let oid='',r=null;
+for(let t=0;t<5;t++){oid=String(Math.floor(10000000+Math.random()*90000000));
 let row={order_id:oid,customer_name:nm.value.trim(),mobile:mb.value.trim(),address:ad.value.trim(),product_name:cart.map(p=>p.name).join(', '),status:'নতুন'};
 if(custUser)row.user_id=custUser.id;
-if(!sb){msg.textContent='সংযোগ নেই, কল করুন: '+PHONE;return}
-let r=await sb.from('orders').insert(row);
+r=await sb.from('orders').insert(row);
 if(r.error&&row.user_id){delete row.user_id;r=await sb.from('orders').insert(row)}
+if(!r.error)break;
+if(!/duplicate|unique/i.test(r.error.message||''))break}
 if(r.error)msg.textContent='অর্ডার হয়নি: '+r.error.message+' — কল করুন: '+PHONE;
 else{msg.textContent='অর্ডার হয়েছে! আইডি: '+oid;cart=[];upd();if(custUser)loadMyOrders()}}
 if(sb){sb.auth.onAuthStateChange((ev,session)=>{if(session)custShow(session.user)});

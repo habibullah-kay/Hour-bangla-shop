@@ -73,7 +73,7 @@ document.getElementById('loginbox').style.display='none';document.getElementById
 document.getElementById('panel').style.display='block';document.getElementById('who').textContent=user.email||'';
 fillAdminProducts();
 sb.from('products').select('*').then(r=>{if(r.data&&r.data.length){products=r.data.map(p=>({id:p.id,name:p.name}));fillAdminProducts()}});
-sb.from('orders').select('*').order('created_at',{ascending:false}).limit(50).then(r=>{adminlist.innerHTML=r.error?esc(r.error.message):(r.data||[]).map(o=>`<p>${esc(o.order_id)} • ${esc(o.customer_name)} • ${esc(o.product_name)} • ${esc(o.status)}</p>`).join('')||'অর্ডার নেই'})}
+sb.from('orders').select('*').order('created_at',{ascending:false}).limit(50).then(r=>{adminlist.innerHTML=r.error?esc(r.error.message):(r.data||[]).map(o=>`<p>অর্ডার আইডি: ${esc(o.order_id)} • ${esc(o.customer_name)} • ${esc(o.product_name)} • ${esc(o.status)}</p>`).join('')||'অর্ডার নেই'})}
 if(sb){let recovery=/type=recovery/.test(location.hash);
 sb.auth.onAuthStateChange((ev,session)=>{if(ev=='PASSWORD_RECOVERY'||recovery){document.getElementById('loginbox').style.display='none';document.getElementById('resetbox').style.display='block'}else if(session&&!loggedIn)checkAdmin(session.user)});
 sb.auth.getSession().then(r=>{if(r.data.session&&!recovery&&!loggedIn)checkAdmin(r.data.session.user)})}
