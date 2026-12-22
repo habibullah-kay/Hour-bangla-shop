@@ -41,12 +41,9 @@ footer{text-align:center;padding:34px 20px 28px;color:#7b8088;font-family:'Hind 
 <section class="page" id="account"><h2>অ্যাকাউন্ট</h2>
 <div id="authbox">
 <p>অ্যাকাউন্ট খুললে অর্ডারগুলো এখানে দেখতে পারবেন। অর্ডার করতে লগইন বাধ্যতামূলক নয়।</p>
-<input id="aname" placeholder="আপনার নাম"><input id="amobile" placeholder="মোবাইল নম্বর">
-<input id="aemail" type="email" autocomplete="username" placeholder="ইমেইল">
-<input id="apass" type="password" autocomplete="current-password" placeholder="পাসওয়ার্ড">
-<button class="bigbtn" onclick="custLogin()">লগইন</button>
-<button class="bigbtn" style="margin-top:8px;background:#fff;color:#16703c;border:1px solid #16703c" onclick="custSignup()">নতুন অ্যাকাউন্ট খুলুন</button>
-<p><a href="#" onclick="custForgot(event)">পাসওয়ার্ড ভুলে গেছেন?</a></p><p id="amsg"></p></div>
+<a class="bigbtn" style="display:block;text-align:center;text-decoration:none" href="login.html">লগইন</a>
+<a class="bigbtn" style="display:block;text-align:center;text-decoration:none;margin-top:8px;background:#fff;color:#16703c;border:1px solid #16703c" href="signup.html">নতুন অ্যাকাউন্ট খুলুন</a>
+</div>
 <div id="custbox" style="display:none">
 <p><b id="cwho"></b> <a href="#" onclick="custLogout(event)">লগআউট</a></p>
 <h3>আমার তথ্য</h3><input id="pname" placeholder="নাম"><input id="pmobile" placeholder="মোবাইল">
@@ -94,19 +91,6 @@ if(r.error)r=await sb.from('orders').select('order_id,status').or(`order_id.eq.$
 trackmsg.textContent=r.data&&r.data.length?r.data.map(o=>o.order_id+': '+o.status).join(', '):'পাওয়া যায়নি'}
 
 let custUser=null;
-async function custSignup(){let m=amsg;if(!sb){m.textContent='Supabase সংযোগ নেই';return}
-let email=aemail.value.trim(),password=apass.value;
-if(!email||password.length<8){m.textContent='ইমেইল ও কমপক্ষে ৮ অক্ষরের পাসওয়ার্ড দিন';return}
-let r=await sb.auth.signUp({email,password,options:{data:{name:aname.value.trim(),mobile:amobile.value.trim()},emailRedirectTo:location.origin+location.pathname}});
-if(r.error)m.textContent='অ্যাকাউন্ট হয়নি: '+r.error.message;
-else if(r.data.session){m.textContent='অ্যাকাউন্ট হয়েছে ✔';custShow(r.data.user)}
-else m.textContent='অ্যাকাউন্ট হয়েছে। ইমেইলে যাচাই লিংক গেছে — লিংক খুলে তারপর লগইন করুন।'}
-async function custLogin(){let m=amsg;let r=await sb.auth.signInWithPassword({email:aemail.value.trim(),password:apass.value});
-if(r.error)m.textContent='লগইন হয়নি: '+r.error.message;else custShow(r.data.user)}
-async function custForgot(e){e.preventDefault();let email=aemail.value.trim();
-if(!email){amsg.textContent='আগে ইমেইল লিখুন';return}
-let r=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
-amsg.textContent=r.error?('মেইল যায়নি: '+r.error.message):'রিসেট লিংক ইমেইলে পাঠানো হয়েছে'}
 async function custLogout(e){e.preventDefault();await sb.auth.signOut();location.reload()}
 async function custShow(user){if(!user)return;custUser=user;authbox.style.display='none';custbox.style.display='block';
 cwho.textContent=user.email||'';
@@ -135,6 +119,6 @@ sb.auth.getSession().then(r=>{if(r.data.session)custShow(r.data.session.user)})}
 
 let taps=0;footname.onclick=()=>{if(++taps>=5)location.href='adminm.html'};
 if(location.hash=='#admin')location.href='adminm.html';
-hero();render();upd();
+if(location.hash=='#account')show('account');hero();render();upd();
 if(sb)sb.from('products').select('*').then(r=>{if(r.data&&r.data.length){products=r.data.map((p,i)=>({id:p.id,name:p.name||products[i%4].name,price:p.price,img:p.image_url||(/ঘি|ghee/i.test(p.name||'')?products[1].img:/হালুয়া|halua/i.test(p.name||'')?products[2].img:/নাট|nut/i.test(p.name||'')?'':products[0].img),desc:p.description||''}));hero();render()}});
 </script></body></html>
