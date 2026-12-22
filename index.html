@@ -38,7 +38,22 @@ footer{text-align:center;padding:34px 20px 28px;color:#7b8088;font-family:'Hind 
 <button class="bigbtn" onclick="order()">অর্ডার করুন</button><p>দাম জানতে কল করুন: <a href="tel:01929837040">01929-837040</a></p><p id="msg"></p>
 <h3>অর্ডার ট্র্যাক</h3><input id="track" placeholder="অর্ডার আইডি / মোবাইল"><button class="bigbtn" onclick="trackOrder()">দেখুন</button><p id="trackmsg"></p></section>
 <section class="page" id="search"><h2>খুঁজুন</h2><input placeholder="পণ্যের নাম" oninput="render(this.value)"><div class="grid" id="sgrid"></div></section>
-<section class="page" id="account"><h2>অ্যাকাউন্ট</h2><p>অর্ডার করতে লগইন লাগবে না।</p><p>কল করুন: <a href="tel:01929837040">01929-837040</a></p></section>
+<section class="page" id="account"><h2>অ্যাকাউন্ট</h2>
+<div id="authbox">
+<p>অ্যাকাউন্ট খুললে অর্ডারগুলো এখানে দেখতে পারবেন। অর্ডার করতে লগইন বাধ্যতামূলক নয়।</p>
+<input id="aname" placeholder="আপনার নাম"><input id="amobile" placeholder="মোবাইল নম্বর">
+<input id="aemail" type="email" autocomplete="username" placeholder="ইমেইল">
+<input id="apass" type="password" autocomplete="current-password" placeholder="পাসওয়ার্ড">
+<button class="bigbtn" onclick="custLogin()">লগইন</button>
+<button class="bigbtn" style="margin-top:8px;background:#fff;color:#16703c;border:1px solid #16703c" onclick="custSignup()">নতুন অ্যাকাউন্ট খুলুন</button>
+<p><a href="#" onclick="custForgot(event)">পাসওয়ার্ড ভুলে গেছেন?</a></p><p id="amsg"></p></div>
+<div id="custbox" style="display:none">
+<p><b id="cwho"></b> <a href="#" onclick="custLogout(event)">লগআউট</a></p>
+<h3>আমার তথ্য</h3><input id="pname" placeholder="নাম"><input id="pmobile" placeholder="মোবাইল">
+<textarea id="paddr" placeholder="ঠিকানা"></textarea>
+<button class="bigbtn" onclick="saveProfile()">তথ্য সেভ করুন</button><p id="pmsg"></p>
+<h3>আমার অর্ডার</h3><div id="myorders">লোড হচ্ছে…</div></div>
+<p>কল করুন: <a href="tel:01929837040">01929-837040</a></p></section>
 
 <button class="floatcart" onclick="show('cart')"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span id="fc">0 Items</span><em>কল করুন</em></button><a class="callbubble" href="tel:01929837040" aria-label="Call"><svg viewBox="0 0 24 24" fill="#fff"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.4.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2Z"/></svg></a>
 <footer><span id="footname">হাওর বাংলা শপ</span><br>কল: 01929-837040</footer>
@@ -72,12 +87,51 @@ function add(i){cart.push(products[i]);upd();alert('কার্টে যোগ
 function upd(){cb.textContent=cart.length;nb.textContent=cart.length;fc.textContent=cart.length+' Items';
 cartlist.innerHTML=cart.length?cart.map((p,i)=>`<p>${esc(p.name)} <button onclick="cart.splice(${i},1);upd()">✕</button></p>`).join(''):'কার্ট খালি'}
 function show(id){document.querySelectorAll('main,section.page').forEach(e=>e.style.display='none');
-let e=document.getElementById(id);e.style.display='block';if(id=='home')e.style.display='block';window.scrollTo(0,0);
-msg.textContent='অর্ডার হয়েছে! আইডি: '+oid;cart=[];upd()}
+let e=document.getElementById(id);e.style.display='block';window.scrollTo(0,0)}
 async function trackOrder(){if(!sb)return;let q=track.value.trim();
 let r=await sb.rpc('track_order',{q});
 if(r.error)r=await sb.from('orders').select('order_id,status').or(`order_id.eq.${q},mobile.eq.${q}`);
 trackmsg.textContent=r.data&&r.data.length?r.data.map(o=>o.order_id+': '+o.status).join(', '):'পাওয়া যায়নি'}
+
+let custUser=null;
+async function custSignup(){let m=amsg;if(!sb){m.textContent='Supabase সংযোগ নেই';return}
+let email=aemail.value.trim(),password=apass.value;
+if(!email||password.length<8){m.textContent='ইমেইল ও কমপক্ষে ৮ অক্ষরের পাসওয়ার্ড দিন';return}
+let r=await sb.auth.signUp({email,password,options:{data:{name:aname.value.trim(),mobile:amobile.value.trim()},emailRedirectTo:location.origin+location.pathname}});
+if(r.error)m.textContent='অ্যাকাউন্ট হয়নি: '+r.error.message;
+else if(r.data.session){m.textContent='অ্যাকাউন্ট হয়েছে ✔';custShow(r.data.user)}
+else m.textContent='অ্যাকাউন্ট হয়েছে। ইমেইলে যাচাই লিংক গেছে — লিংক খুলে তারপর লগইন করুন।'}
+async function custLogin(){let m=amsg;let r=await sb.auth.signInWithPassword({email:aemail.value.trim(),password:apass.value});
+if(r.error)m.textContent='লগইন হয়নি: '+r.error.message;else custShow(r.data.user)}
+async function custForgot(e){e.preventDefault();let email=aemail.value.trim();
+if(!email){amsg.textContent='আগে ইমেইল লিখুন';return}
+let r=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+amsg.textContent=r.error?('মেইল যায়নি: '+r.error.message):'রিসেট লিংক ইমেইলে পাঠানো হয়েছে'}
+async function custLogout(e){e.preventDefault();await sb.auth.signOut();location.reload()}
+async function custShow(user){if(!user)return;custUser=user;authbox.style.display='none';custbox.style.display='block';
+cwho.textContent=user.email||'';
+let pr=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();
+let d=(pr.data)||{};pname.value=d.name||user.user_metadata?.name||'';pmobile.value=d.mobile||user.user_metadata?.mobile||'';paddr.value=d.address||'';
+if(pname.value)nm.value=pname.value;if(pmobile.value)mb.value=pmobile.value;if(paddr.value)ad.value=paddr.value;
+loadMyOrders()}
+async function saveProfile(){if(!custUser)return;
+let r=await sb.from('profiles').upsert({id:custUser.id,name:pname.value.trim(),mobile:pmobile.value.trim(),address:paddr.value.trim()});
+pmsg.textContent=r.error?('সেভ হয়নি: '+r.error.message):'সেভ হয়েছে ✔'}
+async function loadMyOrders(){if(!custUser)return;
+let r=await sb.from('orders').select('order_id,product_name,status,created_at').eq('user_id',custUser.id).order('created_at',{ascending:false}).limit(50);
+myorders.innerHTML=r.error?esc(r.error.message):((r.data||[]).map(o=>`<p>${esc(o.order_id)} • ${esc(o.product_name)} • ${esc(o.status)}</p>`).join('')||'এখনো অর্ডার নেই')}
+async function order(){if(!cart.length){msg.textContent='কার্ট খালি';return}
+if(!nm.value.trim()||!mb.value.trim()){msg.textContent='নাম ও মোবাইল দিন';return}
+let oid=String(Math.floor(1000000000+Math.random()*9000000000));
+let row={order_id:oid,customer_name:nm.value.trim(),mobile:mb.value.trim(),address:ad.value.trim(),product_name:cart.map(p=>p.name).join(', '),status:'নতুন'};
+if(custUser)row.user_id=custUser.id;
+if(!sb){msg.textContent='সংযোগ নেই, কল করুন: '+PHONE;return}
+let r=await sb.from('orders').insert(row);
+if(r.error&&row.user_id){delete row.user_id;r=await sb.from('orders').insert(row)}
+if(r.error)msg.textContent='অর্ডার হয়নি: '+r.error.message+' — কল করুন: '+PHONE;
+else{msg.textContent='অর্ডার হয়েছে! আইডি: '+oid;cart=[];upd();if(custUser)loadMyOrders()}}
+if(sb){sb.auth.onAuthStateChange((ev,session)=>{if(session)custShow(session.user)});
+sb.auth.getSession().then(r=>{if(r.data.session)custShow(r.data.session.user)})}
 
 let taps=0;footname.onclick=()=>{if(++taps>=5)location.href='adminm.html'};
 if(location.hash=='#admin')location.href='adminm.html';

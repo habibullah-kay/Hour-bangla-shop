@@ -10,18 +10,20 @@
 2. **Authentication → Users → Add user → Create new user**।
 3. অ্যাডমিনের ইমেইল ও শক্ত পাসওয়ার্ড বসান, **Auto Confirm User** চালু রাখুন, তৈরি করুন।
 
-## ২. নতুন সাইন-আপ বন্ধ করুন
+## ২. কাস্টমার সাইন-আপ চালু রাখুন
 
-**Authentication → Sign In / Providers → Email**-এ গিয়ে
-**Allow new users to sign up** বন্ধ করুন। নাহলে যে কেউ অ্যাকাউন্ট খুলতে পারবে
-(তবে admin_users তালিকায় না থাকলে সে অর্ডার/ছবি বদলাতে পারবে না)।
+কাস্টমাররা ওয়েবসাইটের ACCOUNT পেজ থেকে অ্যাকাউন্ট খুলবে, তাই
+**Authentication → Sign In / Providers → Email**-এ
+**Allow new users to sign up** চালু রাখুন। কাস্টমার অ্যাকাউন্ট অ্যাডমিন নয় —
+admin_users তালিকায় থাকা অ্যাকাউন্টই শুধু অ্যাডমিন পেজে ঢুকতে পারবে।
+ইমেইল যাচাই (Confirm email) চালু থাকলে কাস্টমারকে যাচাই লিংক খুলে লগইন করতে হবে।
 
 ## ৩. রিসেট লিংকের ঠিকানা দিন
 
 **Authentication → URL Configuration**:
 
 - Site URL: `https://haur-bangla-shop.netlify.app`
-- Redirect URLs-এ যোগ করুন: `https://haur-bangla-shop.netlify.app/adminm.html`
+- Redirect URLs-এ যোগ করুন: `https://haur-bangla-shop.netlify.app/adminm.html` ও `https://haur-bangla-shop.netlify.app/`
 
 এটা না দিলে "পাসওয়ার্ড ভুলে গেছেন?"-এর ইমেইল লিংক অ্যাডমিন পেজে ফিরবে না।
 
@@ -38,6 +40,7 @@ SQL চালানোর পর:
 - অর্ডার দিতে লগইন লাগবে না; অর্ডারের তালিকা দেখতে/বদলাতে অ্যাডমিন লগইন লাগবে।
 - ছবি সবাই দেখতে পারবে; আপলোড/মুছতে অ্যাডমিন লগইন লাগবে।
 - কাস্টমার অর্ডার ট্র্যাক করলে শুধু অর্ডার আইডি ও স্ট্যাটাস দেখবে।
+- লগইন করা কাস্টমারের অর্ডার তার অ্যাকাউন্টে যুক্ত থাকবে; সে শুধু নিজের অর্ডার দেখবে।
 
 ## ৫. লগইন ও পাসওয়ার্ড ভুলে গেলে
 

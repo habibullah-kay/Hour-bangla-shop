@@ -109,3 +109,47 @@ create policy "product-images admin delete" on storage.objects
 -- insert into public.admin_users (user_id, email)
 -- select id, email from auth.users where email = 'YOUR-ADMIN-EMAIL@example.com'
 -- on conflict (user_id) do nothing;
+
+-- 7) Customer accounts: profile + orders linked to the account.
+--    Customers sign up on the website (Authentication sign-ups stay ON);
+--    they are NOT admins unless added to admin_users above.
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  name text, mobile text, address text,
+  created_at timestamptz not null default now()
+);
+alter table public.profiles enable row level security;
+do $$
+declare r record;
+begin
+  for r in select policyname from pg_policies
+           where schemaname='public' and tablename='profiles'
+  loop execute format('drop policy if exists %I on public.profiles', r.policyname); end loop;
+end $$;
+create policy "profiles own read" on public.profiles
+  for select to authenticated using (id = auth.uid() or public.is_admin());
+create policy "profiles own insert" on public.profiles
+  for insert to authenticated with check (id = auth.uid());
+create policy "profiles own update" on public.profiles
+  for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+
+alter table public.orders add column if not exists user_id uuid
+  references auth.users(id) on delete set null;
+
+-- Replace order read/insert policies: guests order with user_id null,
+-- logged-in customers order as themselves and read only their own orders.
+drop policy if exists "orders guest insert" on public.orders;
+drop policy if exists "orders admin read" on public.orders;
+create policy "orders insert" on public.orders
+  for insert to anon, authenticated
+  with check (user_id is null or user_id = auth.uid());
+create policy "orders own or admin read" on public.orders
+  for select to authenticated
+  using (user_id = auth.uid() or public.is_admin());
+
+-- 8) Table privileges (RLS above still decides which rows).
+grant select on public.products to anon, authenticated;
+grant insert, update, delete on public.products to authenticated;
+grant insert on public.orders to anon, authenticated;
+grant select, update, delete on public.orders to authenticated;
+grant select, insert, update on public.profiles to authenticated;
