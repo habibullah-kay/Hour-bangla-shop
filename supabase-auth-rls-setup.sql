@@ -222,3 +222,26 @@ grant insert, update on public.shop_settings to authenticated;
 insert into public.shop_settings (id, shop_name, phone)
 values (1, 'Haur Bangla Shop', '01929-837040')
 on conflict (id) do nothing;
+
+-- 12) Admin order status: re-assert update/delete policy + grants, and an
+--     admin-only RPC the panel uses first (returns rows changed, 0 = not saved).
+drop policy if exists "orders admin update" on public.orders;
+create policy "orders admin update" on public.orders
+  for update to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "orders admin delete" on public.orders;
+create policy "orders admin delete" on public.orders
+  for delete to authenticated using (public.is_admin());
+grant select, update, delete on public.orders to authenticated;
+create or replace function public.admin_set_order_status(p_order_id text,p_status text)
+returns integer language plpgsql security definer set search_path=public as $$
+declare n integer;
+begin
+  if not public.is_admin() then raise exception 'not admin'; end if;
+  if p_status not in ('নতুন','নিশ্চিত','প্যাকিং','পাঠানো','ডেলিভারি সম্পন্ন','বাতিল')
+    then raise exception 'invalid status'; end if;
+  update public.orders set status=p_status where order_id::text=p_order_id;
+  get diagnostics n=row_count;
+  return n;
+end $$;
+revoke all on function public.admin_set_order_status(text,text) from public, anon;
+grant execute on function public.admin_set_order_status(text,text) to authenticated;

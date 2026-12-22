@@ -158,9 +158,9 @@ ${p.image_url?`<img class="thumb" src="${esc(p.image_url)}">`:'<div class="thumb
 ${p.price?'৳'+bn(p.price)+(p.old_price?' <s class="muted">৳'+bn(p.old_price)+'</s>':''):'<span class="muted">দাম জানতে কল করুন</span>'}
 <br><span class="muted">স্টক: ${p.stock==null?'জানা নেই':bn(p.stock)}${p.category?' • '+esc(p.category):''}</span>
 ${p.description?`<br><span class="muted">${esc(p.description)}</span>`:''}</div></div>
-<p class="row"><button class="btn ghost" onclick="editProduct(${p.id})">এডিট</button>
-<button class="btn ghost" onclick="toggleProduct(${p.id})">${p.is_active===false?'চালু করুন':'বন্ধ করুন'}</button>
-<button class="btn red" onclick="deleteProduct(${p.id})">মুছুন</button></p></div>`).join(''):'কোনো পণ্য নেই'}
+<p class="row"><button class="btn ghost" onclick="editProduct('${p.id}')">এডিট</button>
+<button class="btn ghost" onclick="toggleProduct('${p.id}')">${p.is_active===false?'চালু করুন':'বন্ধ করুন'}</button>
+<button class="btn red" onclick="deleteProduct('${p.id}')">মুছুন</button></p></div>`).join(''):'কোনো পণ্য নেই'}
 function resetPForm(){$('pid').value='';['pname','pprice','pold','pstock','pcat','pdesc','pimg','pfile'].forEach(i=>$(i).value='');
 $('pactive').checked=true;$('pprev').style.display='none';$('pformtitle').textContent='নতুন পণ্য যোগ করুন';$('pmsg').textContent=''}
 function editProduct(id){let p=products.find(x=>x.id==id);if(!p)return;
@@ -211,18 +211,29 @@ function orderCard(o){return `<div class="card"><b>অর্ডার আইড�
 ${esc(o.customer_name)} • <a href="tel:${esc(o.mobile)}">${esc(o.mobile)}</a><br>
 পণ্য: ${esc(o.product_name)}${o.address?`<br>ঠিকানা: ${esc(o.address)}`:''}
 <br><span class="muted">${esc(bnDate(o.created_at))}</span>
-<p class="row"><select onchange="setStatus(${o.id},this.value)" style="margin:0">
+<p class="row"><select onchange="setStatus('${esc(o.order_id)}',this.value,this)" style="margin:0">
 ${STATUSES.map(s=>`<option ${s==o.status?'selected':''}>${s}</option>`).join('')}</select>
-<button class="btn red" style="flex:.5" onclick="deleteOrder(${o.id},'${esc(o.order_id)}')">মুছুন</button></p></div>`}
+<button class="btn red" style="flex:.5" onclick="deleteOrder('${esc(o.order_id)}')">মুছুন</button></p></div>`}
 function renderOrders(){let q=$('osearch').value.trim().toLowerCase(),f=$('ofilter').value;
 let list=orders.filter(o=>(!f||o.status==f)&&(!q||[o.order_id,o.customer_name,o.mobile,o.product_name,o.address].join(' ').toLowerCase().includes(q)));
 $('ocount').textContent='দেখাচ্ছে '+bn(list.length)+' / '+bn(orders.length)+' অর্ডার';
 $('ordlist').innerHTML=list.map(orderCard).join('')||'কোনো অর্ডার নেই'}
-async function setStatus(id,status){let r=await sb.from('orders').update({status}).eq('id',id);
-if(r.error)alert('স্ট্যাটাস বদল হয়নি: '+r.error.message);else{let o=orders.find(x=>x.id==id);if(o)o.status=status;renderOrders();renderStats()}}
-async function deleteOrder(id,oid){if(!confirm('অর্ডার '+oid+' মুছে ফেলবেন?'))return;
-let r=await sb.from('orders').delete().eq('id',id);
-if(r.error)alert('মোছা হয়নি: '+r.error.message);else{orders=orders.filter(o=>o.id!=id);renderOrders();renderStats()}}
+async function setStatus(oid,status,sel){if(sel)sel.disabled=true;
+let done=false,err='';
+// 1) Admin RPC (SQL section 12): checks is_admin() server-side, returns rows changed.
+let rpc=await sb.rpc('admin_set_order_status',{p_order_id:String(oid),p_status:status});
+if(!rpc.error&&Number(rpc.data)>0)done=true;else err=rpc.error?rpc.error.message:'';
+// 2) Fallback direct update by 8-digit order_id, verified with select (RLS 0-row = not saved).
+if(!done){let r=await sb.from('orders').update({status}).eq('order_id',String(oid)).select('order_id,status');
+if(!r.error&&r.data&&r.data.length&&r.data[0].status==status)done=true;
+else err=(r.error?r.error.message:'কোনো অর্ডার আপডেট হয়নি (অ্যাডমিন অনুমতি/SQL ১২ নম্বর অংশ চেক করুন)')+(err?' | RPC: '+err:'')}
+if(sel)sel.disabled=false;
+if(done){let o=orders.find(x=>String(x.order_id)==String(oid));if(o)o.status=status;renderOrders();renderStats()}
+else{alert('স্ট্যাটাস সেভ হয়নি: '+err);await loadOrders()}}
+async function deleteOrder(oid){if(!confirm('অর্ডার '+oid+' মুছে ফেলবেন?'))return;
+let r=await sb.from('orders').delete().eq('order_id',String(oid)).select('order_id');
+if(r.error||!r.data||!r.data.length){alert('মোছা হয়নি: '+(r.error?r.error.message:'কোনো অর্ডার মোছা হয়নি'));await loadOrders()}
+else{orders=orders.filter(o=>String(o.order_id)!=String(oid));renderOrders();renderStats()}}
 function exportCSV(){let head='order_id,customer_name,mobile,address,product_name,status,created_at\n';
 let body=orders.map(o=>[o.order_id,o.customer_name,o.mobile,o.address,o.product_name,o.status,o.created_at]
 .map(v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"').join(',')).join('\n');
