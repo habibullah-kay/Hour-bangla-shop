@@ -201,16 +201,22 @@ myorders.innerHTML=r.error?esc(r.error.message):((r.data||[]).map(o=>`<p>অর�
 async function order(){if(!cart.length){msg.textContent='কার্ট খালি';return}
 if(!nm.value.trim()||!mb.value.trim()){msg.textContent='নাম ও মোবাইল দিন';return}
 if(!sb){msg.textContent='সংযোগ নেই, কল করুন: '+PHONE;return}
-let oid='',r=null;
+msg.textContent='অর্ডার পাঠানো হচ্ছে…';
+let oid='',r=null,prod=cart.map(x=>x.p.name+(x.qty>1?' ×'+x.qty:'')).join(', ');
 for(let t=0;t<5;t++){oid=String(Math.floor(10000000+Math.random()*90000000));
-let row={order_id:oid,customer_name:nm.value.trim(),mobile:mb.value.trim(),address:ad.value.trim(),product_name:cart.map(x=>x.p.name+(x.qty>1?' ×'+x.qty:'')).join(', '),status:'নতুন'};
-if(custUser)row.user_id=custUser.id;
+r=await sb.rpc('place_order',{p_order_id:oid,p_customer_name:nm.value.trim(),p_mobile:mb.value.trim(),p_address:ad.value.trim(),p_product_name:prod});
+if(r.error&&/place_order|function|schema cache/i.test(r.error.message||'')){
+let row={order_id:oid,customer_name:nm.value.trim(),mobile:mb.value.trim(),address:ad.value.trim(),product_name:prod,status:'নতুন'};
+let sess=await sb.auth.getSession();let uid=sess.data&&sess.data.session?sess.data.session.user.id:null;
+if(uid)row.user_id=uid;
 r=await sb.from('orders').insert(row);
-if(r.error&&row.user_id){delete row.user_id;r=await sb.from('orders').insert(row)}
+if(r.error&&row.user_id){delete row.user_id;r=await sb.from('orders').insert(row)}}
 if(!r.error)break;
 if(!/duplicate|unique/i.test(r.error.message||''))break}
-if(r.error)msg.textContent='অর্ডার হয়নি: '+r.error.message+' — কল করুন: '+PHONE;
-else{msg.textContent='অর্ডার হয়েছে! আইডি: '+oid;cart=[];upd();if(custUser)loadMyOrders()}}
+if(r.error){msg.textContent='অর্ডার হয়নি: '+r.error.message+' — কল করুন: '+PHONE;return}
+let v=await sb.rpc('track_order',{q:oid});
+if(!(v.data&&v.data.some(o=>String(o.order_id)===oid))){msg.textContent='অর্ডার যাচাই হয়নি, আবার চেষ্টা করুন বা কল করুন: '+PHONE;return}
+msg.textContent='অর্ডার হয়েছে! আইডি: '+oid;cart=[];upd();if(custUser)loadMyOrders()}
 if(sb){sb.auth.onAuthStateChange((ev,session)=>{if(session)custShow(session.user)});
 sb.auth.getSession().then(r=>{if(r.data.session)custShow(r.data.session.user)})}
 

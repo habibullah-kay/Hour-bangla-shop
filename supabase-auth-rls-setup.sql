@@ -153,3 +153,18 @@ grant insert, update, delete on public.products to authenticated;
 grant insert on public.orders to anon, authenticated;
 grant select, update, delete on public.orders to authenticated;
 grant select, insert, update on public.profiles to authenticated;
+
+-- 9) Place order RPC: guests and logged-in customers save reliably;
+--    user_id is taken from auth.uid() server-side, never from the page.
+create or replace function public.place_order(p_order_id text,p_customer_name text,p_mobile text,p_address text,p_product_name text)
+returns text language plpgsql security definer set search_path=public as $$
+begin
+  if p_order_id !~ '^[0-9]{8}$' then raise exception 'invalid order id'; end if;
+  if length(trim(coalesce(p_customer_name,'')))<1 or length(trim(coalesce(p_mobile,'')))<1
+     or length(trim(coalesce(p_product_name,'')))<1 then raise exception 'missing order fields'; end if;
+  insert into public.orders(order_id,customer_name,mobile,address,product_name,status,user_id)
+  values(p_order_id,trim(p_customer_name),trim(p_mobile),coalesce(p_address,''),p_product_name,'নতুন',auth.uid());
+  return p_order_id;
+end $$;
+revoke all on function public.place_order(text,text,text,text,text) from public;
+grant execute on function public.place_order(text,text,text,text,text) to anon, authenticated;
