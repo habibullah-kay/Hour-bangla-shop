@@ -16,6 +16,11 @@ a{color:#16703c}.card{background:#fff;border:1px solid #e2e8dc;border-radius:14p
 .badge{display:inline-block;padding:2px 10px;border-radius:12px;background:#e6f3ea;color:#16703c;font-size:12px;font-weight:700}
 .badge.warn{background:#fdecea;color:#c0392b}.muted{color:#777;font-size:13px}.msg{min-height:20px}
 label{font-size:13px;color:#555;font-weight:600}
+.stbtns{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0 2px}
+.stbtn{padding:9px 13px;border-radius:18px;border:1px solid #16703c;background:#fff;color:#16703c;font-family:inherit;font-weight:700;cursor:pointer;font-size:14px}
+.stbtn.on{background:#16703c;color:#fff}.stbtn:disabled{opacity:.45}
+.savemsg{font-size:13px;min-height:18px;margin:4px 0;color:#16703c;font-weight:600}
+.savemsg.err{color:#c0392b}
 </style></head><body>
 <p class="row"><a href="index.html">← শপে ফিরুন</a><span style="text-align:right" id="toplogout"></span></p>
 <h2>অ্যাডমিন প্যানেল</h2>
@@ -68,10 +73,8 @@ label{font-size:13px;color:#555;font-weight:600}
 </div>
 
 <div id="t-ord" style="display:none">
-<div class="row"><input id="osearch" placeholder="খুঁজুন: অর্ডার আইডি / নাম / মোবাইল / পণ্য" oninput="renderOrders()">
-<select id="ofilter" onchange="renderOrders()" style="flex:.6">
-<option value="">সব স্ট্যাটাস</option><option>নতুন</option><option>নিশ্চিত</option><option>প্যাকিং</option><option>পাঠানো</option><option>ডেলিভারি সম্পন্ন</option><option>বাতিল</option>
-</select></div>
+<input id="osearch" placeholder="খুঁজুন: অর্ডার আইডি / নাম / মোবাইল / পণ্য" oninput="renderOrders()">
+<div class="stbtns" id="ofilter"></div>
 <p class="row"><button class="btn ghost" onclick="loadOrders()">↻ রিফ্রেশ</button>
 <button class="btn ghost" onclick="exportCSV()">CSV ডাউনলোড</button></p>
 <p id="ocount" class="muted"></p><div id="ordlist">লোড হচ্ছে…</div>
@@ -102,8 +105,13 @@ label{font-size:13px;color:#555;font-weight:600}
 </div>
 </section>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
-const sb=window.supabase?supabase.createClient('https://plgnrmiakyzdoeiaargs.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsZ25ybWlha3l6ZG9laWFhcmdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MzAwNzQsImV4cCI6MjExMTIwNjA3NH0.tAN4-QA0Ltp0yfKc3k7_yrsnPFAuDBmWKrnO_Dechvg',{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'haur-admin-memory-only'}}):null;
+const SUPA_URL='https://plgnrmiakyzdoeiaargs.supabase.co';
+const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsZ25ybWlha3l6ZG9laWFhcmdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MzAwNzQsImV4cCI6MjExMTIwNjA3NH0.tAN4-QA0Ltp0yfKc3k7_yrsnPFAuDBmWKrnO_Dechvg';
+const sb=window.supabase?supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'haur-admin-memory-only'}}):null;
 let loggedIn=false,explicitLogin=false,products=[],orders=[],accounts=[],acctNote='';
+// pendingOps: saves in flight. Leaving the tab must not kill them (see lock
+// code at the bottom): the panel hides at once, sign-out waits for the save.
+let pendingOps=0,lockPending=false,sessionGen=0,orderFilter='',savingOrders={};
 const STATUSES=['নতুন','নিশ্চিত','প্যাকিং','পাঠানো','ডেলিভারি সম্পন্ন','বাতিল'];
 const $=id=>document.getElementById(id);
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -111,7 +119,7 @@ function bn(n){return Number(n||0).toLocaleString('bn-BD')}
 function bnDate(s){if(!s)return'';let d=new Date(s);return isNaN(d)?'':d.toLocaleString('bn-BD',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})}
 function tab(t){['dash','prod','ord','acct','set'].forEach(x=>$('t-'+x).style.display=x==t?'block':'none');
 document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));window.scrollTo(0,0)}
-async function login(){let m=$('lmsg');if(!sb){m.textContent='Supabase সংযোগ নেই';return}
+async function login(){let m=$('lmsg');if(lockPending&&pendingOps>0){m.textContent='আগের সেভ শেষ হচ্ছে, একটু অপেক্ষা করুন…';return}if(!sb){m.textContent='Supabase সংযোগ নেই';return}
 let email=$('lemail').value.trim(),password=$('lpass').value;
 if(!email||!password){m.textContent='ইমেইল ও পাসওয়ার্ড দিন';return}
 $('lbtn').disabled=true;m.textContent='লগইন হচ্ছে…';
@@ -131,7 +139,7 @@ async function checkAdmin(user){if(!explicitLogin)return;let m=$('lmsg');
 let r=await sb.rpc('is_admin');
 if(r.error||r.data!==true){m.textContent='এই অ্যাকাউন্ট অ্যাডমিন নয়।';await sb.auth.signOut();return}
 showPanel(user)}
-function showPanel(user){if(!user||loggedIn||!explicitLogin)return;loggedIn=true;
+function showPanel(user){if(!user||loggedIn||!explicitLogin||lockPending)return;loggedIn=true;renderFilter();
 $('loginbox').style.display='none';$('resetbox').style.display='none';$('panel').style.display='block';
 $('who').textContent=user.email||'';$('toplogout').innerHTML='<a href="#" onclick="logout(event)">লগআউট</a>';
 loadAll();loadSettings()}
@@ -149,7 +157,7 @@ $('stats').innerHTML=[
 ].map(x=>`<div class="stat"><b>${typeof x[1]=='number'?bn(x[1]):esc(x[1])}</b><span>${x[0]}</span></div>`).join('');
 $('recent').innerHTML=orders.slice(0,5).map(orderCard).join('')||'অর্ডার নেই'}
 // ---- Products ----
-async function loadProducts(){let r=await sb.from('products').select('*').order('id');
+async function loadProducts(){let gen=sessionGen;let r=await sb.from('products').select('*').order('id');if(gen!==sessionGen)return;
 if(r.error){$('prodlist').textContent='পণ্য লোড হয়নি: '+r.error.message;return}
 products=r.data||[];renderProducts()}
 function renderProducts(){$('prodlist').innerHTML=products.length?products.map(p=>`<div class="card"><div class="row">
@@ -176,7 +184,7 @@ let num=id=>{let v=$(id).value.trim();return v===''?null:Number(v)};
 let row={name,price:num('pprice'),old_price:num('pold'),stock:num('pstock'),
 category:$('pcat').value.trim()||null,description:$('pdesc').value.trim()||null,
 image_url:$('pimg').value.trim()||null,is_active:$('pactive').checked};
-$('psave').disabled=true;m.textContent='সেভ হচ্ছে…';
+$('psave').disabled=true;m.textContent='সেভ হচ্ছে…';pendingOps++;
 try{let f=$('pfile').files[0];
 if(f){if(f.size>10*1024*1024)throw new Error('ছবি ১০ MB-এর বেশি');
 let ext=(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
@@ -194,7 +202,7 @@ if(r.error)throw r.error;
 if(!m.textContent.includes('১১'))m.textContent='সেভ হয়েছে ✔';
 resetPForm();await loadProducts();renderStats();
 }catch(e){m.textContent='সেভ হয়নি: '+(e.message||e)}
-$('psave').disabled=false}
+pendingOps--;$('psave').disabled=false;maybeLockAfterSave()}
 async function toggleProduct(id){let p=products.find(x=>x.id==id);if(!p)return;
 let r=await sb.from('products').update({is_active:p.is_active===false}).eq('id',id);
 if(r.error)alert('হয়নি: '+r.error.message+' (SQL ১১ নম্বর অংশ চালান)');else{await loadProducts();renderStats()}}
@@ -203,44 +211,87 @@ if(!confirm('“'+(p?p.name:id)+'” মুছে ফেলবেন?'))return;
 let r=await sb.from('products').delete().eq('id',id);
 if(r.error)alert('মোছা হয়নি: '+r.error.message);else{await loadProducts();renderStats()}}
 // ---- Orders ----
-async function loadOrders(){let r=await sb.from('orders').select('*').order('created_at',{ascending:false}).limit(500);
+async function loadOrders(){let gen=sessionGen;let r=await sb.from('orders').select('*').order('created_at',{ascending:false}).limit(500);if(gen!==sessionGen)return;
 if(r.error){$('ordlist').textContent='অর্ডার লোড হয়নি: '+r.error.message;return}
 orders=r.data||[];renderOrders();renderStats()}
-function orderCard(o){return `<div class="card"><b>অর্ডার আইডি: ${esc(o.order_id)}</b>
+function renderFilter(){$('ofilter').innerHTML=['',...STATUSES].map(s=>
+`<button class="stbtn ${orderFilter==s?'on':''}" onclick="setFilter('${s}')">${s||'সব স্ট্যাটাস'}</button>`).join('')}
+function setFilter(s){orderFilter=s;renderFilter();renderOrders()}
+// Status is buttons, not a native <select>: the mobile dropdown picker can
+// hide/blur the page, which used to trip the leave-tab lock and kill the
+// session before the save landed. One tap here saves at once, with feedback.
+function orderCard(o){let oid=String(o.order_id),saving=!!savingOrders[oid];
+return `<div class="card"><b>অর্ডার আইডি: ${esc(oid)}</b>
 <span class="badge">${esc(o.status||'নতুন')}</span>${o.user_id?' <span class="badge">অ্যাকাউন্ট</span>':' <span class="badge">গেস্ট</span>'}<br>
 ${esc(o.customer_name)} • <a href="tel:${esc(o.mobile)}">${esc(o.mobile)}</a><br>
 পণ্য: ${esc(o.product_name)}${o.address?`<br>ঠিকানা: ${esc(o.address)}`:''}
 <br><span class="muted">${esc(bnDate(o.created_at))}</span>
-<p class="row"><select onchange="setStatus('${esc(o.order_id)}',this.value,this)" style="margin:0">
-${STATUSES.map(s=>`<option ${s==o.status?'selected':''}>${s}</option>`).join('')}</select>
-<button class="btn red" style="flex:.5" onclick="deleteOrder('${esc(o.order_id)}')">মুছুন</button></p></div>`}
-function renderOrders(){let q=$('osearch').value.trim().toLowerCase(),f=$('ofilter').value;
+<div class="stbtns">${STATUSES.map(s=>`<button class="stbtn ${s==o.status?'on':''}" data-stbtn="${esc(oid)}" ${saving?'disabled':''} onclick="setStatus('${esc(oid)}','${s}')">${s}</button>`).join('')}</div>
+<p class="savemsg" data-sm="${esc(oid)}">${saving?'সেভ হচ্ছে… অপেক্ষা করুন':''}</p>
+<p><button class="btn red" onclick="deleteOrder('${esc(oid)}')">অর্ডার মুছুন</button></p></div>`}
+function renderOrders(){let q=$('osearch').value.trim().toLowerCase(),f=orderFilter;
 let list=orders.filter(o=>(!f||o.status==f)&&(!q||[o.order_id,o.customer_name,o.mobile,o.product_name,o.address].join(' ').toLowerCase().includes(q)));
 $('ocount').textContent='দেখাচ্ছে '+bn(list.length)+' / '+bn(orders.length)+' অর্ডার';
 $('ordlist').innerHTML=list.map(orderCard).join('')||'কোনো অর্ডার নেই'}
-async function setStatus(oid,status,sel){if(sel)sel.disabled=true;
+function saveMsg(oid,text,isErr){document.querySelectorAll(`[data-sm="${oid}"]`).forEach(el=>{
+el.textContent=text;el.classList.toggle('err',!!isErr)})}
+// Direct REST fetch with keepalive:true, so the save still reaches Supabase
+// even if the tab is hidden, refreshed or closed right after the tap. The
+// supabase-js fetch has no keepalive and was aborted by refresh/lock.
+async function restFetch(path,opts,token){
+let r=await fetch(SUPA_URL+path,{...opts,keepalive:true,headers:{
+'apikey':SUPA_KEY,'Authorization':'Bearer '+token,'Content-Type':'application/json',
+...(opts&&opts.headers||{})}});
+let body=null;try{body=await r.json()}catch(e){}
+return {ok:r.ok,status:r.status,body}}
+async function setStatus(oid,status){oid=String(oid);
+let cur=orders.find(x=>String(x.order_id)==oid);
+if(savingOrders[oid]||(cur&&cur.status==status))return;
+savingOrders[oid]=status;pendingOps++;
+document.querySelectorAll(`[data-stbtn="${oid}"]`).forEach(b=>b.disabled=true);
+saveMsg(oid,'সেভ হচ্ছে… অপেক্ষা করুন, রিফ্রেশ করবেন না');
 let done=false,err='';
-// 1) Admin RPC (SQL section 12): checks is_admin() server-side, returns rows changed.
-let rpc=await sb.rpc('admin_set_order_status',{p_order_id:String(oid),p_status:status});
-if(!rpc.error&&Number(rpc.data)>0)done=true;else err=rpc.error?rpc.error.message:'';
-// 2) Fallback direct update by 8-digit order_id, verified with select (RLS 0-row = not saved).
-if(!done){let r=await sb.from('orders').update({status}).eq('order_id',String(oid)).select('order_id,status');
-if(!r.error&&r.data&&r.data.length&&r.data[0].status==status)done=true;
-else err=(r.error?r.error.message:'কোনো অর্ডার আপডেট হয়নি (অ্যাডমিন অনুমতি/SQL ১২ নম্বর অংশ চেক করুন)')+(err?' | RPC: '+err:'')}
-if(sel)sel.disabled=false;
-if(done){let o=orders.find(x=>String(x.order_id)==String(oid));if(o)o.status=status;renderOrders();renderStats()}
-else{alert('স্ট্যাটাস সেভ হয়নি: '+err);await loadOrders()}}
-async function deleteOrder(oid){if(!confirm('অর্ডার '+oid+' মুছে ফেলবেন?'))return;
-let r=await sb.from('orders').delete().eq('order_id',String(oid)).select('order_id');
+try{
+let sess=await sb.auth.getSession();
+let token=sess&&sess.data&&sess.data.session&&sess.data.session.access_token;
+if(!token)throw new Error('লগইন সেশন নেই, আবার লগইন করুন');
+// 1) Admin RPC (SQL section 12): is_admin() checked server-side, rows changed.
+let rpc=await restFetch('/rest/v1/rpc/admin_set_order_status',
+{method:'POST',body:JSON.stringify({p_order_id:oid,p_status:status})},token);
+if(rpc.ok&&Number(rpc.body)>0)done=true;
+else err=(rpc.body&&(rpc.body.message||rpc.body.hint))||('RPC '+rpc.status);
+// 2) Fallback direct update by 8-digit order_id, representation = proof.
+if(!done){
+let r=await restFetch('/rest/v1/orders?order_id=eq.'+encodeURIComponent(oid),
+{method:'PATCH',headers:{'Prefer':'return=representation'},
+body:JSON.stringify({status})},token);
+if(r.ok&&Array.isArray(r.body)&&r.body.length&&r.body[0].status==status)done=true;
+else err=((r.body&&(r.body.message||r.body.hint))||'কোনো অর্ডার আপডেট হয়নি')+(err?' | RPC: '+err:'')}
+// 3) Read it back from the database before claiming success.
+if(done){
+let v=await restFetch('/rest/v1/orders?select=status&order_id=eq.'+encodeURIComponent(oid),
+{method:'GET'},token);
+if(v.ok&&Array.isArray(v.body)&&v.body.length&&v.body[0].status!=status){
+done=false;err='ডাটাবেসে এখনো আগের স্ট্যাটাস: '+v.body[0].status}}
+}catch(e){err=e&&e.message?e.message:String(e)}
+delete savingOrders[oid];pendingOps--;
+if(done){if(cur)cur.status=status;
+if(loggedIn&&!lockPending){renderOrders();renderStats();
+saveMsg(oid,'সেভ হয়েছে ✔ স্ট্যাটাস: '+status)}}
+else if(loggedIn&&!lockPending){renderOrders();renderStats();
+saveMsg(oid,'সেভ হয়নি: '+err,true)}
+maybeLockAfterSave()}
+async function deleteOrder(oid){if(!confirm('অর্ডার '+oid+' মুছে ফেলবেন?'))return;pendingOps++;
+let r=await sb.from('orders').delete().eq('order_id',String(oid)).select('order_id');pendingOps--;
 if(r.error||!r.data||!r.data.length){alert('মোছা হয়নি: '+(r.error?r.error.message:'কোনো অর্ডার মোছা হয়নি'));await loadOrders()}
-else{orders=orders.filter(o=>String(o.order_id)!=String(oid));renderOrders();renderStats()}}
+else{orders=orders.filter(o=>String(o.order_id)!=String(oid));renderOrders();renderStats()}maybeLockAfterSave()}
 function exportCSV(){let head='order_id,customer_name,mobile,address,product_name,status,created_at\n';
 let body=orders.map(o=>[o.order_id,o.customer_name,o.mobile,o.address,o.product_name,o.status,o.created_at]
 .map(v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"').join(',')).join('\n');
 let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+head+body],{type:'text/csv'}));
 a.download='haur-orders.csv';a.click()}
 // ---- Accounts ----
-async function loadAccounts(){let r=await sb.rpc('admin_list_accounts');acctNote='';
+async function loadAccounts(){let gen=sessionGen;let r=await sb.rpc('admin_list_accounts');if(gen!==sessionGen)return;acctNote='';
 if(r.error||!r.data){let f=await sb.from('profiles').select('*').order('created_at',{ascending:false});
 if(f.error){$('acctcount').textContent='মোট অ্যাকাউন্ট: জানা যায়নি';$('acctlist').textContent='লোড হয়নি: '+f.error.message;return}
 accounts=f.data||[];acctNote='<p style="color:#8a6d00">ইমেইলসহ সব অ্যাকাউন্ট দেখতে SQL-এর ১০ নম্বর অংশ চালান।</p>'}
@@ -255,7 +306,7 @@ ${a.address?`<br>ঠিকানা: ${esc(a.address)}`:''}
 ${a.created_at?`<br><span class="muted">অ্যাকাউন্ট খুলেছেন: ${esc(bnDate(a.created_at))}</span>`:''}
 ${a.last_sign_in_at?`<br><span class="muted">শেষ লগইন: ${esc(bnDate(a.last_sign_in_at))}</span>`:''}</div>`).join(''):'কোনো অ্যাকাউন্ট নেই')}
 // ---- Settings ----
-async function loadSettings(){let r=await sb.from('shop_settings').select('*').eq('id',1).maybeSingle();
+async function loadSettings(){let gen=sessionGen;let r=await sb.from('shop_settings').select('*').eq('id',1).maybeSingle();if(gen!==sessionGen)return;
 if(r.error||!r.data){$('smsg').textContent='সেটিংস টেবিল নেই — SQL-এর ১১ নম্বর অংশ চালান।';return}
 let s=r.data;$('sname').value=s.shop_name||'';$('sphone').value=s.phone||'';
 $('snotice').value=s.notice||'';$('sdel').value=s.delivery_charge==null?'':s.delivery_charge}
@@ -271,21 +322,44 @@ let r=await sb.auth.updateUser({password});
 m.textContent=r.error?('হয়নি: '+r.error.message):'পাসওয়ার্ড বদল হয়েছে ✔';if(!r.error)$('cpass').value=''}
 if(sb){let recovery=/type=recovery/.test(location.hash);
 sb.auth.onAuthStateChange(ev=>{if(ev=='PASSWORD_RECOVERY'||recovery){$('loginbox').style.display='none';$('resetbox').style.display='block'}})}
-// Leaving the tab/app locks admin at once: panel hidden, data cleared, local
-// session dropped. Refresh/reopen already requires password (persistSession
-// is false + explicitLogin guard). Image picker is part of admin work, so a
-// hide caused by choosing a product photo does not lock.
+// Leaving the tab/app locks admin: panel hides at once and, on return, the
+// password is required again. Refresh/reopen already requires password
+// (persistSession is false + explicitLogin guard).
+// BUT a save in flight must land first: hiding/refreshing used to fire
+// lockAdmin -> signOut and abort the status RPC, so the change never saved
+// and the refresh then showed the old status behind a fresh login. Now:
+//  - panel hides immediately (nothing readable while away),
+//  - sign-out/clear waits until pendingOps reaches 0 (the keepalive fetch
+//    in setStatus survives hide/refresh/close),
+//  - on return, if a lock is pending, it completes before anything shows.
+// Image picker is part of admin work, so a hide caused by choosing a
+// product photo does not lock.
 let filePicking=false;
 document.addEventListener('click',e=>{if(e.target&&e.target.id=='pfile')filePicking=true},true);
+document.addEventListener('change',e=>{if(e.target&&e.target.id=='pfile')setTimeout(()=>{filePicking=false},300)});
 window.addEventListener('focus',()=>{setTimeout(()=>{filePicking=false},600)});
-function lockAdmin(){if(filePicking||(!loggedIn&&!explicitLogin))return;
-loggedIn=false;explicitLogin=false;products=[];orders=[];accounts=[];acctNote='';
+function hidePanelForLock(){
 $('panel').style.display='none';$('resetbox').style.display='none';$('loginbox').style.display='block';
-$('who').textContent='';$('toplogout').innerHTML='';$('lpass').value='';
-['stats','recent','prodlist','ordlist','acctlist'].forEach(id=>{let el=$(id);if(el)el.innerHTML=''});
-$('lmsg').textContent='ট্যাব থেকে বের হয়েছিলেন — আবার পাসওয়ার্ড দিয়ে লগইন করুন।';
+$('lpass').value='';
+$('lmsg').textContent='ট্যাব থেকে বের হয়েছিলেন — আবার পাসওয়ার্ড দিয়ে লগইন করুন।'}
+function lockAdmin(){
+if(filePicking||(!loggedIn&&!explicitLogin))return;
+if(pendingOps>0){lockPending=true;hidePanelForLock();return}
+lockPending=false;sessionGen++;
+loggedIn=false;explicitLogin=false;products=[];orders=[];accounts=[];acctNote='';savingOrders={};
+hidePanelForLock();
+$('who').textContent='';$('toplogout').innerHTML='';
+['stats','recent','prodlist','ordlist','acctlist','ofilter'].forEach(id=>{let el=$(id);if(el)el.innerHTML=''});
 if(sb)sb.auth.signOut({scope:'local'}).catch(()=>{})}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden')lockAdmin()});
-window.addEventListener('pagehide',lockAdmin);
+function maybeLockAfterSave(){if(lockPending&&pendingOps==0)lockAdmin()}
+document.addEventListener('visibilitychange',()=>{
+if(document.visibilityState=='hidden')lockAdmin();
+else if(lockPending&&pendingOps==0)lockAdmin()});
+window.addEventListener('pagehide',()=>{
+// Page is unloading (refresh/close): a keepalive save already dispatched
+// must not be cancelled by signOut. Session is memory-only, so the next
+// load requires the password anyway.
+if(pendingOps>0){lockPending=true;hidePanelForLock();return}
+lockAdmin()});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 </script></body></html>
