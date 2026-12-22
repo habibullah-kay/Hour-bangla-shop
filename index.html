@@ -75,7 +75,8 @@ function show(id){document.querySelectorAll('main,section.page').forEach(e=>e.st
 let e=document.getElementById(id);e.style.display='block';if(id=='home')e.style.display='block';window.scrollTo(0,0);
 msg.textContent='অর্ডার হয়েছে! আইডি: '+oid;cart=[];upd()}
 async function trackOrder(){if(!sb)return;let q=track.value.trim();
-let r=await sb.from('orders').select('*').or(`order_id.eq.${q},mobile.eq.${q}`);
+let r=await sb.rpc('track_order',{q});
+if(r.error)r=await sb.from('orders').select('order_id,status').or(`order_id.eq.${q},mobile.eq.${q}`);
 trackmsg.textContent=r.data&&r.data.length?r.data.map(o=>o.order_id+': '+o.status).join(', '):'পাওয়া যায়নি'}
 
 let taps=0;footname.onclick=()=>{if(++taps>=5)location.href='adminm.html'};

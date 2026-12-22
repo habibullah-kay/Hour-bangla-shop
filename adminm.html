@@ -3,14 +3,31 @@
 <style>@import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap');*{box-sizing:border-box}body{margin:0 auto;max-width:560px;font-family:'Hind Siliguri',system-ui,sans-serif;background:#f7faf5;color:#20242b;padding:18px}h2{text-align:center}input,select{width:100%;padding:13px;margin:7px 0;border:1px solid #e4ddd2;border-radius:11px;background:#fff;font-family:inherit}.bigbtn{width:100%;background:#16703c;color:#fff;border:0;padding:14px;border-radius:24px;font-weight:700;font-family:inherit}a{color:#16703c}</style></head><body>
 <p><a href="index.html">← শপে ফিরুন</a></p>
 <h2>অ্যাডমিন</h2>
+<section id="loginbox">
+<p>অ্যাডমিন ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।</p>
+<input id="lemail" type="email" autocomplete="username" placeholder="ইমেইল">
+<input id="lpass" type="password" autocomplete="current-password" placeholder="পাসওয়ার্ড">
+<button class="bigbtn" id="lbtn" onclick="login()">লগইন</button>
+<p><a href="#" onclick="forgot(event)">পাসওয়ার্ড ভুলে গেছেন?</a></p>
+<p id="lmsg"></p>
+</section>
+<section id="resetbox" style="display:none">
+<p>নতুন পাসওয়ার্ড বসান।</p>
+<input id="npass" type="password" autocomplete="new-password" placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)">
+<button class="bigbtn" onclick="setNewPass()">পাসওয়ার্ড বদলান</button>
+<p id="rmsg"></p>
+</section>
+<section id="panel" style="display:none">
+<p><span id="who"></span> <a href="#" onclick="logout(event)">লগআউট</a></p>
 <h3>পণ্যের ছবি আপলোড</h3>
 <select id="uprod" style="width:100%;padding:13px;margin:7px 0;border:1px solid #e4ddd2;border-radius:11px;background:#fff;font-family:inherit"></select>
 <input id="ufile" type="file" accept="image/*">
 <img id="uprev" style="display:none;width:100%;max-height:240px;object-fit:cover;border-radius:13px;margin:7px 0">
 <button class="bigbtn" id="ubtn" onclick="uploadImg()">ছবি আপলোড করুন</button>
 <p id="umsg"></p>
-<details><summary>প্রথমবার সেটআপ (Supabase SQL)</summary><p>Supabase Dashboard → SQL Editor-এ রিপোর <b>supabase-storage-setup.sql</b> ফাইলের SQL একবার চালান। এতে <b>product-images</b> বাকেট তৈরি হবে।</p></details>
+<details><summary>প্রথমবার সেটআপ</summary><p>রিপোর <b>ADMIN-SETUP.md</b> দেখুন: Supabase Auth-এ অ্যাডমিন অ্যাকাউন্ট বানিয়ে <b>supabase-auth-rls-setup.sql</b> চালাতে হবে। পাসওয়ার্ড চ্যাটে দেবেন না।</p></details>
 <h3>অর্ডার</h3><div id="adminlist">লোড হচ্ছে…</div>
+</section>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
 let products=[{name:'মধু (Honey)'},{name:'ঘি (Ghee)'},{name:'শাহী হালুয়া'},{name:'হানি নাট (Honey Nut)'}];
 const sb=window.supabase?supabase.createClient('https://plgnrmiakyzdoeiaargs.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsZ25ybWlha3l6ZG9laWFhcmdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MzAwNzQsImV4cCI6MjExMTIwNjA3NH0.tAN4-QA0Ltp0yfKc3k7_yrsnPFAuDBmWKrnO_Dechvg'):null;
@@ -18,7 +35,7 @@ function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt
 function fillAdminProducts(){let sel=document.getElementById('uprod');sel.innerHTML=products.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('')}
 document.addEventListener('change',e=>{if(e.target.id=='ufile'&&e.target.files[0]){let im=document.getElementById('uprev');im.src=URL.createObjectURL(e.target.files[0]);im.style.display='block'}});
 async function uploadImg(){let msg=document.getElementById('umsg'),btn=document.getElementById('ubtn');let f=document.getElementById('ufile').files[0];let p=products[+document.getElementById('uprod').value];
-if(!sb){msg.textContent='Supabase সংযোগ নেই';return} if(!f){msg.textContent='আগে ছবি বাছুন';return} if(!p||p.id==null){msg.textContent='পণ্য লোড হয়নি, একটু পরে আবার চেষ্টা করুন';return}
+if(!sb||!loggedIn){msg.textContent='আগে লগইন করুন';return} if(!f){msg.textContent='আগে ছবি বাছুন';return} if(!p||p.id==null){msg.textContent='পণ্য লোড হয়নি, একটু পরে আবার চেষ্টা করুন';return}
 if(f.size>10*1024*1024){msg.textContent='ছবি ১০ MB-এর বেশি, ছোট ছবি দিন';return}
 btn.disabled=true;msg.textContent='আপলোড হচ্ছে…';
 try{let ext=(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';let path='products/'+p.id+'-'+Date.now()+'.'+ext;
@@ -30,7 +47,30 @@ if(r.error)throw r.error;
 msg.textContent='ছবি আপলোড হয়েছে ✔';document.getElementById('ufile').value='';
 }catch(e){msg.textContent='আপলোড হয়নি: '+(e.message||e)}
 btn.disabled=false}
+let loggedIn=false;
+async function login(){let m=document.getElementById('lmsg');if(!sb){m.textContent='Supabase সংযোগ নেই';return}
+let email=document.getElementById('lemail').value.trim(),password=document.getElementById('lpass').value;
+if(!email||!password){m.textContent='ইমেইল ও পাসওয়ার্ড দিন';return}
+document.getElementById('lbtn').disabled=true;m.textContent='লগইন হচ্ছে…';
+let r=await sb.auth.signInWithPassword({email,password});
+document.getElementById('lbtn').disabled=false;
+if(r.error)m.textContent='লগইন হয়নি: '+r.error.message;else showPanel(r.data.user)}
+async function forgot(e){e.preventDefault();let m=document.getElementById('lmsg');let email=document.getElementById('lemail').value.trim();
+if(!email){m.textContent='আগে ইমেইল লিখুন, তারপর আবার চাপুন';return}
+let r=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+m.textContent=r.error?('মেইল যায়নি: '+r.error.message):'রিসেট লিংক ইমেইলে পাঠানো হয়েছে। লিংক খুলে নতুন পাসওয়ার্ড বসান।'}
+async function setNewPass(){let m=document.getElementById('rmsg');let password=document.getElementById('npass').value;
+if(password.length<8){m.textContent='কমপক্ষে ৮ অক্ষর দিন';return}
+let r=await sb.auth.updateUser({password});
+if(r.error)m.textContent='হয়নি: '+r.error.message;else{m.textContent='পাসওয়ার্ড বদল হয়েছে ✔';history.replaceState(null,'',location.pathname);let u=await sb.auth.getUser();showPanel(u.data.user)}}
+async function logout(e){e.preventDefault();await sb.auth.signOut();location.reload()}
+function showPanel(user){if(!user||loggedIn)return;loggedIn=true;
+document.getElementById('loginbox').style.display='none';document.getElementById('resetbox').style.display='none';
+document.getElementById('panel').style.display='block';document.getElementById('who').textContent=user.email||'';
 fillAdminProducts();
-if(sb){sb.from('products').select('*').then(r=>{if(r.data&&r.data.length){products=r.data.map(p=>({id:p.id,name:p.name}));fillAdminProducts()}});
+sb.from('products').select('*').then(r=>{if(r.data&&r.data.length){products=r.data.map(p=>({id:p.id,name:p.name}));fillAdminProducts()}});
 sb.from('orders').select('*').order('created_at',{ascending:false}).limit(50).then(r=>{adminlist.innerHTML=r.error?esc(r.error.message):(r.data||[]).map(o=>`<p>${esc(o.order_id)} • ${esc(o.customer_name)} • ${esc(o.product_name)} • ${esc(o.status)}</p>`).join('')||'অর্ডার নেই'})}
+if(sb){let recovery=/type=recovery/.test(location.hash);
+sb.auth.onAuthStateChange((ev,session)=>{if(ev=='PASSWORD_RECOVERY'||recovery){document.getElementById('loginbox').style.display='none';document.getElementById('resetbox').style.display='block'}else if(session)showPanel(session.user)});
+sb.auth.getSession().then(r=>{if(r.data.session&&!recovery)showPanel(r.data.session.user)})}
 </script></body></html>

@@ -1,0 +1,111 @@
+-- Haur Bangla Shop: Supabase Auth admin lock + RLS
+-- Run ONCE in Supabase Dashboard -> SQL Editor, AFTER creating the admin
+-- user in Authentication -> Users (see ADMIN-SETUP.md).
+-- Then add that user to admin_users (last section, replace the email).
+
+-- 1) Admin allowlist. No anon/authenticated policies on purpose:
+--    only the dashboard / service role can change it.
+create table if not exists public.admin_users (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  email text,
+  created_at timestamptz not null default now()
+);
+alter table public.admin_users enable row level security;
+
+create or replace function public.is_admin()
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select exists (
+    select 1 from public.admin_users where user_id = auth.uid()
+  );
+$$;
+revoke all on function public.is_admin() from public;
+grant execute on function public.is_admin() to anon, authenticated;
+
+-- 2) Drop every existing policy on products/orders so old permissive
+--    policies cannot keep the tables open (policies are OR-ed).
+do $$
+declare r record;
+begin
+  for r in select policyname, tablename from pg_policies
+           where schemaname = 'public' and tablename in ('products','orders')
+  loop
+    execute format('drop policy if exists %I on public.%I', r.policyname, r.tablename);
+  end loop;
+end $$;
+
+alter table public.products enable row level security;
+alter table public.orders enable row level security;
+
+-- 3) Products: anyone can read; only allowlisted admins can change.
+create policy "products public read" on public.products
+  for select to anon, authenticated using (true);
+create policy "products admin insert" on public.products
+  for insert to authenticated with check (public.is_admin());
+create policy "products admin update" on public.products
+  for update to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy "products admin delete" on public.products
+  for delete to authenticated using (public.is_admin());
+
+-- 4) Orders: guests can place an order; only admins can read/change.
+--    Customers track via track_order() below (status only, no personal data).
+create policy "orders guest insert" on public.orders
+  for insert to anon, authenticated with check (true);
+create policy "orders admin read" on public.orders
+  for select to authenticated using (public.is_admin());
+create policy "orders admin update" on public.orders
+  for update to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy "orders admin delete" on public.orders
+  for delete to authenticated using (public.is_admin());
+
+create or replace function public.track_order(q text)
+returns table(order_id text, status text)
+language sql stable security definer set search_path = public
+as $$
+  select o.order_id::text, o.status::text
+  from public.orders o
+  where o.order_id::text = q or o.mobile::text = q
+  order by o.created_at desc
+  limit 5;
+$$;
+revoke all on function public.track_order(text) from public;
+grant execute on function public.track_order(text) to anon, authenticated;
+
+-- 5) Product images: public read; only admins upload/update/delete.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('product-images','product-images',true,10485760,
+        array['image/jpeg','image/png','image/webp','image/gif'])
+on conflict (id) do update
+  set public = true, file_size_limit = 10485760;
+
+do $$
+declare r record;
+begin
+  for r in select policyname from pg_policies
+           where schemaname = 'storage' and tablename = 'objects'
+             and (coalesce(qual,'') like '%product-images%'
+                  or coalesce(with_check,'') like '%product-images%')
+  loop
+    execute format('drop policy if exists %I on storage.objects', r.policyname);
+  end loop;
+end $$;
+
+create policy "product-images public read" on storage.objects
+  for select to anon, authenticated using (bucket_id = 'product-images');
+create policy "product-images admin insert" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'product-images' and public.is_admin());
+create policy "product-images admin update" on storage.objects
+  for update to authenticated
+  using (bucket_id = 'product-images' and public.is_admin())
+  with check (bucket_id = 'product-images' and public.is_admin());
+create policy "product-images admin delete" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'product-images' and public.is_admin());
+
+-- 6) Add YOUR admin user. Replace the email with the one you created in
+--    Authentication -> Users, then run just this statement.
+-- insert into public.admin_users (user_id, email)
+-- select id, email from auth.users where email = 'YOUR-ADMIN-EMAIL@example.com'
+-- on conflict (user_id) do nothing;
