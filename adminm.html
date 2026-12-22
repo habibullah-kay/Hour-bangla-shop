@@ -26,6 +26,7 @@
 <button class="bigbtn" id="ubtn" onclick="uploadImg()">ছবি আপলোড করুন</button>
 <p id="umsg"></p>
 <details><summary>প্রথমবার সেটআপ</summary><p>রিপোর <b>ADMIN-SETUP.md</b> দেখুন: Supabase Auth-এ অ্যাডমিন অ্যাকাউন্ট বানিয়ে <b>supabase-auth-rls-setup.sql</b> চালাতে হবে। পাসওয়ার্ড চ্যাটে দেবেন না।</p></details>
+<h3>অ্যাকাউন্ট</h3><p id="acctcount" style="font-size:20px;font-weight:700;color:#16703c;margin:6px 0">মোট অ্যাকাউন্ট: লোড হচ্ছে…</p><div id="acctlist">লোড হচ্ছে…</div>
 <h3>অর্ডার</h3><div id="adminlist">লোড হচ্ছে…</div>
 </section>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
@@ -70,10 +71,18 @@ async function checkAdmin(user){if(!explicitLogin)return;let m=document.getEleme
 let r=await sb.rpc('is_admin');
 if(r.error||r.data!==true){m.textContent='এই অ্যাকাউন্ট অ্যাডমিন নয়। সেটআপ বাকি থাকলে ADMIN-SETUP.md দেখুন।';await sb.auth.signOut();return}
 showPanel(user)}
+function bnDate(s){if(!s)return'';let d=new Date(s);return isNaN(d)?'':d.toLocaleDateString('bn-BD',{day:'numeric',month:'short',year:'numeric'})}
+async function loadAccounts(){let box=document.getElementById('acctlist'),cnt=document.getElementById('acctcount');
+let r=await sb.rpc('admin_list_accounts');let rows=r.data,note='';
+if(r.error||!rows){let f=await sb.from('profiles').select('*').order('created_at',{ascending:false});
+if(f.error){cnt.textContent='মোট অ্যাকাউন্ট: জানা যায়নি';box.textContent='অ্যাকাউন্ট লোড হয়নি: '+f.error.message;return}
+rows=f.data||[];note='<p style="color:#8a6d00">ইমেইলসহ সব অ্যাকাউন্ট দেখতে supabase-auth-rls-setup.sql-এর ১০ নম্বর অংশ Supabase SQL Editor-এ চালান। এখন প্রোফাইল আছে এমন অ্যাকাউন্ট দেখাচ্ছে।</p>'}
+cnt.textContent='মোট অ্যাকাউন্ট: '+(rows.length).toLocaleString('bn-BD')+' জন';
+box.innerHTML=note+(rows.length?rows.map(a=>`<div style="background:#fff;border:1px solid #e4ddd2;border-radius:13px;padding:12px;margin:8px 0"><b>${esc(a.name||a.email||'নাম নেই')}</b>${a.provider?` <span style="color:#16703c">(${esc(a.provider=='google'?'Google':'ইমেইল')})</span>`:''}${a.email&&a.name?`<br>${esc(a.email)}`:''}${a.mobile?`<br>মোবাইল: ${esc(a.mobile)}`:''}${a.address?`<br>ঠিকানা: ${esc(a.address)}`:''}${a.created_at?`<br><span style="color:#666">অ্যাকাউন্ট খুলেছেন: ${esc(bnDate(a.created_at))}</span>`:''}${a.last_sign_in_at?`<br><span style="color:#666">শেষ লগইন: ${esc(bnDate(a.last_sign_in_at))}</span>`:''}</div>`).join(''):'কোনো অ্যাকাউন্ট নেই')}
 function showPanel(user){if(!user||loggedIn)return;loggedIn=true;
 document.getElementById('loginbox').style.display='none';document.getElementById('resetbox').style.display='none';
 document.getElementById('panel').style.display='block';document.getElementById('who').textContent=user.email||'';
-fillAdminProducts();
+fillAdminProducts();loadAccounts();
 sb.from('products').select('*').then(r=>{if(r.data&&r.data.length){products=r.data.map(p=>({id:p.id,name:p.name}));fillAdminProducts()}});
 sb.from('orders').select('*').order('created_at',{ascending:false}).limit(50).then(r=>{adminlist.innerHTML=r.error?esc(r.error.message):(r.data||[]).map(o=>`<p>অর্ডার আইডি: ${esc(o.order_id)} • ${esc(o.customer_name)} • ${esc(o.product_name)} • ${esc(o.status)}</p>`).join('')||'অর্ডার নেই'})}
 if(sb){let recovery=/type=recovery/.test(location.hash);

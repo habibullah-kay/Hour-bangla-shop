@@ -168,3 +168,26 @@ begin
 end $$;
 revoke all on function public.place_order(text,text,text,text,text) from public;
 grant execute on function public.place_order(text,text,text,text,text) to anon, authenticated;
+
+-- 10) Admin-only account list: every Auth account (email/Google) joined
+--     with its profile. Non-admins get an error; anon cannot execute it.
+create or replace function public.admin_list_accounts()
+returns table(id uuid,email text,name text,mobile text,address text,
+              created_at timestamptz,last_sign_in_at timestamptz,provider text)
+language plpgsql stable security definer set search_path=public as $$
+begin
+  if not public.is_admin() then raise exception 'not admin'; end if;
+  return query
+    select u.id, u.email::text,
+           coalesce(nullif(p.name,''), u.raw_user_meta_data->>'full_name',
+                    u.raw_user_meta_data->>'name','')::text,
+           coalesce(nullif(p.mobile,''), u.raw_user_meta_data->>'mobile','')::text,
+           coalesce(p.address,'')::text,
+           u.created_at, u.last_sign_in_at,
+           coalesce(u.raw_app_meta_data->>'provider','email')::text
+    from auth.users u
+    left join public.profiles p on p.id = u.id
+    order by u.created_at desc;
+end $$;
+revoke all on function public.admin_list_accounts() from public, anon;
+grant execute on function public.admin_list_accounts() to authenticated;
