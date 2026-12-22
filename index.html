@@ -36,7 +36,7 @@ footer{text-align:center;padding:34px 20px 28px;color:#7b8088;font-family:'Hind 
 <section class="page" id="cart"><h2>কার্ট / অর্ডার</h2><div id="cartlist"></div>
 <input id="nm" placeholder="আপনার নাম"><input id="mb" placeholder="মোবাইল নম্বর"><textarea id="ad" placeholder="ঠিকানা"></textarea>
 <button class="bigbtn" onclick="order()">অর্ডার করুন</button><p>দাম জানতে কল করুন: <a href="tel:01929837040">01929-837040</a></p><p id="msg"></p>
-<h3>অর্ডার ট্র্যাক</h3><input id="track" placeholder="অর্ডার আইডি / মোবাইল"><button class="bigbtn" onclick="trackOrder()">দেখুন</button><p id="trackmsg"></p></section>
+<h3>অর্ডার ট্র্যাক</h3><p>লগইন ছাড়া ৮ সংখ্যার অর্ডার আইডি দিয়ে স্ট্যাটাস দেখুন। লগইন করলে অ্যাকাউন্ট পেজে নিজের অর্ডারের স্ট্যাটাস দেখতে পারবেন।</p><input id="track" inputmode="numeric" maxlength="8" placeholder="৮ সংখ্যার অর্ডার আইডি"><button class="bigbtn" onclick="trackOrder()">দেখুন</button><p id="trackmsg"></p></section>
 <section class="page" id="search"><h2>খুঁজুন</h2><input placeholder="পণ্যের নাম" oninput="render(this.value)"><div class="grid" id="sgrid"></div></section>
 <section class="page" id="account"><h2>অ্যাকাউন্ট</h2>
 <div id="authbox">
@@ -86,9 +86,9 @@ cartlist.innerHTML=cart.length?cart.map((p,i)=>`<p>${esc(p.name)} <button onclic
 function show(id){document.querySelectorAll('main,section.page').forEach(e=>e.style.display='none');
 let e=document.getElementById(id);e.style.display='block';window.scrollTo(0,0)}
 async function trackOrder(){if(!sb)return;let q=track.value.trim();
+if(!/^\d{8}$/.test(q)){trackmsg.textContent='৮ সংখ্যার অর্ডার আইডি দিন';return}
 let r=await sb.rpc('track_order',{q});
-if(r.error)r=await sb.from('orders').select('order_id,status').or(`order_id.eq.${q},mobile.eq.${q}`);
-trackmsg.textContent=r.data&&r.data.length?r.data.map(o=>o.order_id+': '+o.status).join(', '):'পাওয়া যায়নি'}
+trackmsg.textContent=r.data&&r.data.length?r.data.filter(o=>String(o.order_id)===q).map(o=>'অর্ডার '+o.order_id+': '+o.status).join(', ')||'পাওয়া যায়নি':'পাওয়া যায়নি'}
 
 let custUser=null;
 async function custLogout(e){e.preventDefault();await sb.auth.signOut();location.reload()}
@@ -103,7 +103,7 @@ let r=await sb.from('profiles').upsert({id:custUser.id,name:pname.value.trim(),m
 pmsg.textContent=r.error?('সেভ হয়নি: '+r.error.message):'সেভ হয়েছে ✔'}
 async function loadMyOrders(){if(!custUser)return;
 let r=await sb.from('orders').select('order_id,product_name,status,created_at').eq('user_id',custUser.id).order('created_at',{ascending:false}).limit(50);
-myorders.innerHTML=r.error?esc(r.error.message):((r.data||[]).map(o=>`<p>${esc(o.order_id)} • ${esc(o.product_name)} • ${esc(o.status)}</p>`).join('')||'এখনো অর্ডার নেই')}
+myorders.innerHTML=r.error?esc(r.error.message):((r.data||[]).map(o=>`<p>অর্ডার ${esc(o.order_id)} • ${esc(o.product_name)} • স্ট্যাটাস: ${esc(o.status)}</p>`).join('')||'এখনো অর্ডার নেই')}
 async function order(){if(!cart.length){msg.textContent='কার্ট খালি';return}
 if(!nm.value.trim()||!mb.value.trim()){msg.textContent='নাম ও মোবাইল দিন';return}
 if(!sb){msg.textContent='সংযোগ নেই, কল করুন: '+PHONE;return}

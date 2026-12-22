@@ -65,7 +65,7 @@ language sql stable security definer set search_path = public
 as $$
   select o.order_id::text, o.status::text
   from public.orders o
-  where o.order_id::text = q or o.mobile::text = q
+  where o.order_id::text = q
   order by o.created_at desc
   limit 5;
 $$;
