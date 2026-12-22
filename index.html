@@ -39,7 +39,15 @@ footer{text-align:center;padding:34px 20px 28px;color:#7b8088;font-family:'Hind 
 <h3>অর্ডার ট্র্যাক</h3><input id="track" placeholder="অর্ডার আইডি / মোবাইল"><button class="bigbtn" onclick="trackOrder()">দেখুন</button><p id="trackmsg"></p></section>
 <section class="page" id="search"><h2>খুঁজুন</h2><input placeholder="পণ্যের নাম" oninput="render(this.value)"><div class="grid" id="sgrid"></div></section>
 <section class="page" id="account"><h2>অ্যাকাউন্ট</h2><p>অর্ডার করতে লগইন লাগবে না।</p><p>কল করুন: <a href="tel:01929837040">01929-837040</a></p></section>
-<section class="page" id="admin"><h2>অ্যাডমিন</h2><div id="adminlist">লোড হচ্ছে…</div></section>
+<section class="page" id="admin"><h2>অ্যাডমিন</h2>
+<h3>পণ্যের ছবি আপলোড</h3>
+<select id="uprod" style="width:100%;padding:13px;margin:7px 0;border:1px solid #e4ddd2;border-radius:11px;background:#fff;font-family:inherit"></select>
+<input id="ufile" type="file" accept="image/*">
+<img id="uprev" style="display:none;width:100%;max-height:240px;object-fit:cover;border-radius:13px;margin:7px 0">
+<button class="bigbtn" id="ubtn" onclick="uploadImg()">ছবি আপলোড করুন</button>
+<p id="umsg"></p>
+<details><summary>প্রথমবার সেটআপ (Supabase SQL)</summary><p>Supabase Dashboard → SQL Editor-এ রিপোর <b>supabase-storage-setup.sql</b> ফাইলের SQL একবার চালান। এতে <b>product-images</b> বাকেট তৈরি হবে।</p></details>
+<h3>অর্ডার</h3><div id="adminlist">লোড হচ্ছে…</div></section>
 <button class="floatcart" onclick="show('cart')"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span id="fc">0 Items</span><em>কল করুন</em></button><a class="callbubble" href="tel:01929837040" aria-label="Call"><svg viewBox="0 0 24 24" fill="#fff"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.4.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2Z"/></svg></a>
 <footer><span id="footname">হাওর বাংলা শপ</span><br>কল: 01929-837040</footer>
 <nav><button onclick="show('home')"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 11 8-7 8 7v9h-6v-6H10v6H4Z"/></svg>HOME</button><button onclick="show('menu')"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="2"/><rect x="14" y="4" width="6" height="6" rx="2"/><rect x="4" y="14" width="6" height="6" rx="2"/><rect x="14" y="14" width="6" height="6" rx="2"/></svg>MENU</button><button onclick="show('cart')"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span class="navbadge" id="nb">0</span>CART</button><button onclick="show('search')"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6"/><path d="m16 16 5 5"/></svg>SEARCH</button><button onclick="show('account')"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>ACCOUNT</button></nav>
@@ -82,8 +90,25 @@ msg.textContent='অর্ডার হয়েছে! আইডি: '+oid;cart
 async function trackOrder(){if(!sb)return;let q=track.value.trim();
 let r=await sb.from('orders').select('*').or(`order_id.eq.${q},mobile.eq.${q}`);
 trackmsg.textContent=r.data&&r.data.length?r.data.map(o=>o.order_id+': '+o.status).join(', '):'পাওয়া যায়নি'}
+
+function fillAdminProducts(){let sel=document.getElementById('uprod');if(!sel)return;sel.innerHTML=products.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('')}
+document.addEventListener('change',e=>{if(e.target.id=='ufile'&&e.target.files[0]){let im=document.getElementById('uprev');im.src=URL.createObjectURL(e.target.files[0]);im.style.display='block'}});
+async function uploadImg(){let msg=document.getElementById('umsg'),btn=document.getElementById('ubtn');let f=document.getElementById('ufile').files[0];let p=products[+document.getElementById('uprod').value];
+if(!sb){msg.textContent='Supabase সংযোগ নেই';return} if(!f){msg.textContent='আগে ছবি বাছুন';return} if(!p||p.id==null){msg.textContent='পণ্য লোড হয়নি, একটু পরে আবার চেষ্টা করুন';return}
+if(f.size>10*1024*1024){msg.textContent='ছবি ১০ MB-এর বেশি, ছোট ছবি দিন';return}
+btn.disabled=true;msg.textContent='আপলোড হচ্ছে…';
+try{let ext=(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';let path='products/'+p.id+'-'+Date.now()+'.'+ext;
+let up=await sb.storage.from('product-images').upload(path,f,{contentType:f.type||'image/jpeg',upsert:false});
+if(up.error)throw up.error;
+let url=sb.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+let r=await sb.from('products').update({image_url:url}).eq('id',p.id);
+if(r.error)throw r.error;
+p.img=url;hero();render();msg.textContent='ছবি আপলোড হয়েছে ✔';document.getElementById('ufile').value='';
+}catch(e){msg.textContent='আপলোড হয়নি: '+(e.message||e)+' — বাকেট সেটআপ SQL চালানো হয়েছে কিনা দেখুন'}
+btn.disabled=false}
+fillAdminProducts();
 let taps=0;footname.onclick=()=>{if(++taps>=5)show('admin')};
 if(location.hash=='#admin')show('admin');
 hero();render();upd();
-if(sb)sb.from('products').select('*').then(r=>{if(r.data&&r.data.length){products=r.data.map((p,i)=>({name:p.name||products[i%4].name,price:p.price,img:(/ঘি|ghee/i.test(p.name||'')?products[1].img:/হালুয়া|halua/i.test(p.name||'')?products[2].img:/নাট|nut/i.test(p.name||'')?'':products[0].img),desc:p.description||''}));hero();render()}});
+if(sb)sb.from('products').select('*').then(r=>{if(r.data&&r.data.length){products=r.data.map((p,i)=>({id:p.id,name:p.name||products[i%4].name,price:p.price,img:p.image_url||(/ঘি|ghee/i.test(p.name||'')?products[1].img:/হালুয়া|halua/i.test(p.name||'')?products[2].img:/নাট|nut/i.test(p.name||'')?'':products[0].img),desc:p.description||''}));hero();render();fillAdminProducts()}});
 </script></body></html>
