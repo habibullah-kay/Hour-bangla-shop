@@ -107,7 +107,11 @@ label{font-size:13px;color:#555;font-weight:600}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
 const SUPA_URL='https://plgnrmiakyzdoeiaargs.supabase.co';
 const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsZ25ybWlha3l6ZG9laWFhcmdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MzAwNzQsImV4cCI6MjExMTIwNjA3NH0.tAN4-QA0Ltp0yfKc3k7_yrsnPFAuDBmWKrnO_Dechvg';
-const sb=window.supabase?supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'haur-admin-memory-only'}}):null;
+// Session persists in sessionStorage (this tab only): a refresh keeps the
+// admin logged in, closing the tab clears it, and leaving the tab locks
+// (visibilitychange handler at the bottom signs out). The shop's own
+// localStorage session is separate and untouched.
+const sb=window.supabase?supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:true,storage:window.sessionStorage,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'haur-admin-session'}}):null;
 let loggedIn=false,explicitLogin=false,products=[],orders=[],accounts=[],acctNote='';
 // pendingOps: saves in flight. Leaving the tab must not kill them (see lock
 // code at the bottom): the panel hides at once, sign-out waits for the save.
@@ -249,7 +253,7 @@ let cur=orders.find(x=>String(x.order_id)==oid);
 if(savingOrders[oid]||(cur&&cur.status==status))return;
 savingOrders[oid]=status;pendingOps++;
 document.querySelectorAll(`[data-stbtn="${oid}"]`).forEach(b=>b.disabled=true);
-saveMsg(oid,'সেভ হচ্ছে… অপেক্ষা করুন, রিফ্রেশ করবেন না');
+saveMsg(oid,'সেভ হচ্ছে… অপেক্ষা করুন');
 let done=false,err='';
 try{
 let sess=await sb.auth.getSession();
@@ -322,19 +326,22 @@ let r=await sb.auth.updateUser({password});
 m.textContent=r.error?('হয়নি: '+r.error.message):'পাসওয়ার্ড বদল হয়েছে ✔';if(!r.error)$('cpass').value=''}
 if(sb){let recovery=/type=recovery/.test(location.hash);
 sb.auth.onAuthStateChange(ev=>{if(ev=='PASSWORD_RECOVERY'||recovery){$('loginbox').style.display='none';$('resetbox').style.display='block'}})}
-// Leaving the tab/app locks admin: panel hides at once and, on return, the
-// password is required again. Refresh/reopen already requires password
-// (persistSession is false + explicitLogin guard).
-// BUT a save in flight must land first: hiding/refreshing used to fire
-// lockAdmin -> signOut and abort the status RPC, so the change never saved
-// and the refresh then showed the old status behind a fresh login. Now:
-//  - panel hides immediately (nothing readable while away),
-//  - sign-out/clear waits until pendingOps reaches 0 (the keepalive fetch
-//    in setStatus survives hide/refresh/close),
-//  - on return, if a lock is pending, it completes before anything shows.
+// Leaving the tab/app locks admin; REFRESH does not.
+//  - Session lives in sessionStorage, so reload restores it (restoreAdmin
+//    below) and closing the tab clears it.
+//  - visibilitychange hidden (tab/app switch, screen off): panel hides at
+//    once, sign-out completes ~0.9s later. The short delay matters: some
+//    browsers fire hidden while unloading for a refresh, and pagehide then
+//    cancels the pending lock so the refresh keeps the session. Returning
+//    to the tab before the delay ends locks immediately instead.
+//  - pagehide alone (refresh/close/navigate) never locks: refresh keeps
+//    the session, close clears sessionStorage, and navigating away in the
+//    same tab sets a flag so coming back (not via reload) locks.
+//  - A save in flight must land first: sign-out waits for pendingOps, the
+//    keepalive fetch in setStatus survives hide/refresh/close.
 // Image picker is part of admin work, so a hide caused by choosing a
 // product photo does not lock.
-let filePicking=false;
+let filePicking=false,lockTimer=null;
 document.addEventListener('click',e=>{if(e.target&&e.target.id=='pfile')filePicking=true},true);
 document.addEventListener('change',e=>{if(e.target&&e.target.id=='pfile')setTimeout(()=>{filePicking=false},300)});
 window.addEventListener('focus',()=>{setTimeout(()=>{filePicking=false},600)});
@@ -342,24 +349,49 @@ function hidePanelForLock(){
 $('panel').style.display='none';$('resetbox').style.display='none';$('loginbox').style.display='block';
 $('lpass').value='';
 $('lmsg').textContent='ট্যাব থেকে বের হয়েছিলেন — আবার পাসওয়ার্ড দিয়ে লগইন করুন।'}
-function lockAdmin(){
-if(filePicking||(!loggedIn&&!explicitLogin))return;
+function finishLock(){
+if(lockTimer){clearTimeout(lockTimer);lockTimer=null}
 if(pendingOps>0){lockPending=true;hidePanelForLock();return}
 lockPending=false;sessionGen++;
 loggedIn=false;explicitLogin=false;products=[];orders=[];accounts=[];acctNote='';savingOrders={};
 hidePanelForLock();
 $('who').textContent='';$('toplogout').innerHTML='';
 ['stats','recent','prodlist','ordlist','acctlist','ofilter'].forEach(id=>{let el=$(id);if(el)el.innerHTML=''});
+try{sessionStorage.removeItem('haur-admin-nav-away')}catch(e){}
 if(sb)sb.auth.signOut({scope:'local'}).catch(()=>{})}
-function maybeLockAfterSave(){if(lockPending&&pendingOps==0)lockAdmin()}
+function requestLock(){
+if(filePicking||(!loggedIn&&!explicitLogin))return;
+lockPending=true;hidePanelForLock();
+if(lockTimer)clearTimeout(lockTimer);
+lockTimer=setTimeout(()=>{lockTimer=null;
+if(document.visibilityState=='hidden')finishLock()},900)}
+function maybeLockAfterSave(){if(lockPending&&pendingOps==0&&!lockTimer)finishLock()}
 document.addEventListener('visibilitychange',()=>{
-if(document.visibilityState=='hidden')lockAdmin();
-else if(lockPending&&pendingOps==0)lockAdmin()});
+if(document.visibilityState=='hidden')requestLock();
+else if(lockPending)finishLock()});
 window.addEventListener('pagehide',()=>{
-// Page is unloading (refresh/close): a keepalive save already dispatched
-// must not be cancelled by signOut. Session is memory-only, so the next
-// load requires the password anyway.
-if(pendingOps>0){lockPending=true;hidePanelForLock();return}
-lockAdmin()});
-window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+// Unloading: refresh must keep the session, so cancel any lock the
+// hidden event just scheduled. The flag distinguishes coming back from
+// another page in this tab (lock) from a reload (stay logged in).
+if(lockTimer){clearTimeout(lockTimer);lockTimer=null}
+try{sessionStorage.setItem('haur-admin-nav-away','1')}catch(e){}});
+window.addEventListener('pageshow',e=>{
+// Back/forward cache restore after leaving this page: lock, unless the
+// leave was only the file picker.
+if(e.persisted&&!filePicking&&(loggedIn||explicitLogin))finishLock()});
+// Restore the session after a refresh (no password). Coming back from
+// another page in the same tab, or a fresh tab, requires the password.
+(async function restoreAdmin(){
+if(!sb||/type=recovery/.test(location.hash))return;
+let navType='navigate';
+try{let nav=performance.getEntriesByType('navigation')[0];if(nav)navType=nav.type}catch(e){}
+let away=false;
+try{away=sessionStorage.getItem('haur-admin-nav-away')=='1';
+sessionStorage.removeItem('haur-admin-nav-away')}catch(e){}
+if(away&&navType!='reload'){
+await sb.auth.signOut({scope:'local'}).catch(()=>{});
+$('lmsg').textContent='আবার পাসওয়ার্ড দিয়ে লগইন করুন।';return}
+let r=await sb.auth.getSession();
+let user=r&&r.data&&r.data.session&&r.data.session.user;
+if(user){explicitLogin=true;checkAdmin(user)}})();
 </script></body></html>
