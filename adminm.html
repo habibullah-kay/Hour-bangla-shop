@@ -1,94 +1,264 @@
 <!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>অ্যাডমিন — হাওর বাংলা শপ</title><meta name="robots" content="noindex,nofollow">
-<style>@import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap');*{box-sizing:border-box}body{margin:0 auto;max-width:560px;font-family:'Hind Siliguri',system-ui,sans-serif;background:#f7faf5;color:#20242b;padding:18px}h2{text-align:center}input,select{width:100%;padding:13px;margin:7px 0;border:1px solid #e4ddd2;border-radius:11px;background:#fff;font-family:inherit}.bigbtn{width:100%;background:#16703c;color:#fff;border:0;padding:14px;border-radius:24px;font-weight:700;font-family:inherit}a{color:#16703c}</style></head><body>
-<p><a href="index.html">← শপে ফিরুন</a></p>
-<h2>অ্যাডমিন</h2>
-<section id="loginbox">
+<title>অ্যাডমিন প্যানেল — হাওর বাংলা শপ</title><meta name="robots" content="noindex,nofollow">
+<style>@import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap');
+*{box-sizing:border-box}body{margin:0 auto;max-width:760px;font-family:'Hind Siliguri',system-ui,sans-serif;background:#f4f8f2;color:#20242b;padding:14px 14px 90px}
+h2{text-align:center;margin:8px 0}h3{margin:18px 0 8px}input,select,textarea{width:100%;padding:12px;margin:6px 0;border:1px solid #dfe5d8;border-radius:11px;background:#fff;font-family:inherit;font-size:15px}
+.bigbtn{width:100%;background:#16703c;color:#fff;border:0;padding:14px;border-radius:24px;font-weight:700;font-family:inherit;cursor:pointer}
+.btn{background:#16703c;color:#fff;border:0;padding:9px 16px;border-radius:20px;font-weight:700;font-family:inherit;cursor:pointer}
+.btn.ghost{background:#fff;color:#16703c;border:1px solid #16703c}.btn.red{background:#c0392b}.btn:disabled{opacity:.5}
+a{color:#16703c}.card{background:#fff;border:1px solid #e2e8dc;border-radius:14px;padding:13px;margin:9px 0}
+.tabs{position:sticky;top:0;background:#f4f8f2;padding:8px 0;display:flex;gap:6px;overflow-x:auto;z-index:5}
+.tabs button{flex:1;white-space:nowrap;padding:10px 8px;border-radius:20px;border:1px solid #16703c;background:#fff;color:#16703c;font-family:inherit;font-weight:700;cursor:pointer}
+.tabs button.on{background:#16703c;color:#fff}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:9px}.stat{background:#fff;border:1px solid #e2e8dc;border-radius:14px;padding:14px;text-align:center}
+.stat b{font-size:26px;color:#16703c;display:block}.stat span{color:#666;font-size:13px}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.thumb{width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none;background:#eef4ea}
+.badge{display:inline-block;padding:2px 10px;border-radius:12px;background:#e6f3ea;color:#16703c;font-size:12px;font-weight:700}
+.badge.warn{background:#fdecea;color:#c0392b}.muted{color:#777;font-size:13px}.msg{min-height:20px}
+label{font-size:13px;color:#555;font-weight:600}
+</style></head><body>
+<p class="row"><a href="index.html">← শপে ফিরুন</a><span style="text-align:right" id="toplogout"></span></p>
+<h2>অ্যাডমিন প্যানেল</h2>
+<section id="loginbox" class="card">
 <p>প্রতিবার অ্যাডমিন ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।</p>
 <input id="lemail" type="email" autocomplete="username" placeholder="ইমেইল">
 <input id="lpass" type="password" autocomplete="current-password" placeholder="পাসওয়ার্ড">
 <button class="bigbtn" id="lbtn" onclick="login()">লগইন</button>
-<p><a href="#" onclick="forgot(event)">পাসওয়ার্ড ভুলে গেছেন?</a></p>
-<p id="lmsg"></p>
+<p><a href="#" onclick="forgot(event)">পাসওয়ার্ড ভুলে গেছেন?</a></p><p id="lmsg" class="msg"></p>
 </section>
-<section id="resetbox" style="display:none">
+<section id="resetbox" class="card" style="display:none">
 <p>নতুন পাসওয়ার্ড বসান।</p>
 <input id="npass" type="password" autocomplete="new-password" placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)">
-<button class="bigbtn" onclick="setNewPass()">পাসওয়ার্ড বদলান</button>
-<p id="rmsg"></p>
+<button class="bigbtn" onclick="setNewPass()">পাসওয়ার্ড বদলান</button><p id="rmsg" class="msg"></p>
 </section>
 <section id="panel" style="display:none">
-<p><span id="who"></span> <a href="#" onclick="logout(event)">লগআউট</a></p>
-<h3>পণ্যের ছবি আপলোড</h3>
-<select id="uprod" style="width:100%;padding:13px;margin:7px 0;border:1px solid #e4ddd2;border-radius:11px;background:#fff;font-family:inherit"></select>
-<input id="ufile" type="file" accept="image/*">
-<img id="uprev" style="display:none;width:100%;max-height:240px;object-fit:cover;border-radius:13px;margin:7px 0">
-<button class="bigbtn" id="ubtn" onclick="uploadImg()">ছবি আপলোড করুন</button>
-<p id="umsg"></p>
-<details><summary>প্রথমবার সেটআপ</summary><p>রিপোর <b>ADMIN-SETUP.md</b> দেখুন: Supabase Auth-এ অ্যাডমিন অ্যাকাউন্ট বানিয়ে <b>supabase-auth-rls-setup.sql</b> চালাতে হবে। পাসওয়ার্ড চ্যাটে দেবেন না।</p></details>
-<h3>অ্যাকাউন্ট</h3><p id="acctcount" style="font-size:20px;font-weight:700;color:#16703c;margin:6px 0">মোট অ্যাকাউন্ট: লোড হচ্ছে…</p><div id="acctlist">লোড হচ্ছে…</div>
-<h3>অর্ডার</h3><div id="adminlist">লোড হচ্ছে…</div>
+<nav class="tabs" id="tabs">
+<button data-t="dash" class="on" onclick="tab('dash')">ড্যাশবোর্ড</button>
+<button data-t="prod" onclick="tab('prod')">পণ্য</button>
+<button data-t="ord" onclick="tab('ord')">অর্ডার</button>
+<button data-t="acct" onclick="tab('acct')">অ্যাকাউন্ট</button>
+<button data-t="set" onclick="tab('set')">সেটিংস</button>
+</nav>
+
+<div id="t-dash">
+<div class="stats" id="stats"><p>লোড হচ্ছে…</p></div>
+<h3>সাম্প্রতিক অর্ডার</h3><div id="recent">লোড হচ্ছে…</div>
+<button class="btn ghost" onclick="loadAll()">↻ রিফ্রেশ</button>
+</div>
+
+<div id="t-prod" style="display:none">
+<h3 id="pformtitle">নতুন পণ্য যোগ করুন</h3>
+<div class="card">
+<input type="hidden" id="pid">
+<label>পণ্যের নাম *</label><input id="pname" placeholder="যেমন: মধু (Honey)">
+<div class="row"><div><label>দাম (৳) — ফাঁকা রাখলে “দাম জানতে কল করুন”</label><input id="pprice" type="number" min="0" step="any" placeholder="ফাঁকা = কল করুন"></div>
+<div><label>আগের দাম (৳)</label><input id="pold" type="number" min="0" step="any"></div></div>
+<div class="row"><div><label>স্টক (কয়টা আছে)</label><input id="pstock" type="number" min="0" step="1" placeholder="ফাঁকা = জানা নেই"></div>
+<div><label>ক্যাটাগরি</label><input id="pcat" placeholder="Honey / Ghee…"></div></div>
+<label>বিবরণ</label><textarea id="pdesc" rows="2"></textarea>
+<label>ছবি আপলোড</label><input id="pfile" type="file" accept="image/*">
+<img id="pprev" style="display:none;width:100%;max-height:220px;object-fit:cover;border-radius:12px">
+<label>অথবা ছবির লিংক (URL)</label><input id="pimg" placeholder="https://…">
+<label><input type="checkbox" id="pactive" checked style="width:auto"> শপে দেখাবে (চালু)</label>
+<p class="row"><button class="btn" id="psave" onclick="saveProduct()">সেভ করুন</button>
+<button class="btn ghost" onclick="resetPForm()">নতুন / বাতিল</button></p>
+<p id="pmsg" class="msg"></p>
+</div>
+<h3>সব পণ্য</h3><div id="prodlist">লোড হচ্ছে…</div>
+</div>
+
+<div id="t-ord" style="display:none">
+<div class="row"><input id="osearch" placeholder="খুঁজুন: অর্ডার আইডি / নাম / মোবাইল / পণ্য" oninput="renderOrders()">
+<select id="ofilter" onchange="renderOrders()" style="flex:.6">
+<option value="">সব স্ট্যাটাস</option><option>নতুন</option><option>নিশ্চিত</option><option>প্যাকিং</option><option>পাঠানো</option><option>ডেলিভারি সম্পন্ন</option><option>বাতিল</option>
+</select></div>
+<p class="row"><button class="btn ghost" onclick="loadOrders()">↻ রিফ্রেশ</button>
+<button class="btn ghost" onclick="exportCSV()">CSV ডাউনলোড</button></p>
+<p id="ocount" class="muted"></p><div id="ordlist">লোড হচ্ছে…</div>
+</div>
+
+<div id="t-acct" style="display:none">
+<p id="acctcount" style="font-size:20px;font-weight:700;color:#16703c">মোট অ্যাকাউন্ট: লোড হচ্ছে…</p>
+<input id="asearch" placeholder="খুঁজুন: নাম / ইমেইল / মোবাইল" oninput="renderAccounts()">
+<div id="acctlist">লোড হচ্ছে…</div>
+</div>
+
+<div id="t-set" style="display:none">
+<h3>শপ সেটিংস</h3><div class="card">
+<label>শপের নাম</label><input id="sname">
+<label>কল নম্বর</label><input id="sphone" inputmode="tel">
+<label>নোটিশ / ঘোষণা</label><textarea id="snotice" rows="2"></textarea>
+<label>ডেলিভারি চার্জ (৳) — ফাঁকা রাখা যায়</label><input id="sdel" type="number" min="0" step="any">
+<button class="bigbtn" onclick="saveSettings()">সেটিংস সেভ করুন</button><p id="smsg" class="msg"></p>
+</div>
+<h3>অ্যাডমিন পাসওয়ার্ড বদল</h3><div class="card">
+<input id="cpass" type="password" autocomplete="new-password" placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)">
+<button class="bigbtn" onclick="changePass()">পাসওয়ার্ড বদলান</button><p id="cmsg" class="msg"></p>
+</div>
+<div class="card"><p>লগইন: <b id="who"></b></p>
+<p><a href="index.html">শপ দেখুন</a> • <a href="login.html">কাস্টমার লগইন</a> • <a href="privacy.html">প্রাইভেসি</a></p>
+<details><summary>সেটআপ তথ্য</summary><p class="muted">স্টক/ক্যাটাগরি/শপ সেটিংসের জন্য রিপোর <b>supabase-auth-rls-setup.sql</b>-এর ১১ নম্বর অংশ Supabase SQL Editor-এ একবার চালাতে হবে। পাসওয়ার্ড চ্যাটে দেবেন না।</p></details>
+<button class="btn red" onclick="logout(event)">লগআউট</button></div>
+</div>
 </section>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
-let products=[{name:'মধু (Honey)'},{name:'ঘি (Ghee)'},{name:'শাহী হালুয়া'},{name:'হানি নাট (Honey Nut)'}];
-// Admin session is memory-only: never reuse/save the shop login, so every
-// opening of this page asks for the admin password again.
 const sb=window.supabase?supabase.createClient('https://plgnrmiakyzdoeiaargs.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsZ25ybWlha3l6ZG9laWFhcmdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MzAwNzQsImV4cCI6MjExMTIwNjA3NH0.tAN4-QA0Ltp0yfKc3k7_yrsnPFAuDBmWKrnO_Dechvg',{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'haur-admin-memory-only'}}):null;
-function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function fillAdminProducts(){let sel=document.getElementById('uprod');sel.innerHTML=products.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('')}
-document.addEventListener('change',e=>{if(e.target.id=='ufile'&&e.target.files[0]){let im=document.getElementById('uprev');im.src=URL.createObjectURL(e.target.files[0]);im.style.display='block'}});
-async function uploadImg(){let msg=document.getElementById('umsg'),btn=document.getElementById('ubtn');let f=document.getElementById('ufile').files[0];let p=products[+document.getElementById('uprod').value];
-if(!sb||!loggedIn){msg.textContent='আগে লগইন করুন';return} if(!f){msg.textContent='আগে ছবি বাছুন';return} if(!p||p.id==null){msg.textContent='পণ্য লোড হয়নি, একটু পরে আবার চেষ্টা করুন';return}
-if(f.size>10*1024*1024){msg.textContent='ছবি ১০ MB-এর বেশি, ছোট ছবি দিন';return}
-btn.disabled=true;msg.textContent='আপলোড হচ্ছে…';
-try{let ext=(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';let path='products/'+p.id+'-'+Date.now()+'.'+ext;
-let up=await sb.storage.from('product-images').upload(path,f,{contentType:f.type||'image/jpeg',upsert:false});
-if(up.error)throw up.error;
-let url=sb.storage.from('product-images').getPublicUrl(path).data.publicUrl;
-let r=await sb.from('products').update({image_url:url}).eq('id',p.id);
-if(r.error)throw r.error;
-msg.textContent='ছবি আপলোড হয়েছে ✔';document.getElementById('ufile').value='';
-}catch(e){msg.textContent='আপলোড হয়নি: '+(e.message||e)}
-btn.disabled=false}
-let loggedIn=false,explicitLogin=false;
-async function login(){let m=document.getElementById('lmsg');if(!sb){m.textContent='Supabase সংযোগ নেই';return}
-let email=document.getElementById('lemail').value.trim(),password=document.getElementById('lpass').value;
+let loggedIn=false,explicitLogin=false,products=[],orders=[],accounts=[],acctNote='';
+const STATUSES=['নতুন','নিশ্চিত','প্যাকিং','পাঠানো','ডেলিভারি সম্পন্ন','বাতিল'];
+const $=id=>document.getElementById(id);
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function bn(n){return Number(n||0).toLocaleString('bn-BD')}
+function bnDate(s){if(!s)return'';let d=new Date(s);return isNaN(d)?'':d.toLocaleString('bn-BD',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})}
+function tab(t){['dash','prod','ord','acct','set'].forEach(x=>$('t-'+x).style.display=x==t?'block':'none');
+document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));window.scrollTo(0,0)}
+async function login(){let m=$('lmsg');if(!sb){m.textContent='Supabase সংযোগ নেই';return}
+let email=$('lemail').value.trim(),password=$('lpass').value;
 if(!email||!password){m.textContent='ইমেইল ও পাসওয়ার্ড দিন';return}
-document.getElementById('lbtn').disabled=true;m.textContent='লগইন হচ্ছে…';
-let r=await sb.auth.signInWithPassword({email,password});
-document.getElementById('lbtn').disabled=false;
-if(r.error)m.textContent='লগইন হয়নি: '+r.error.message;else{explicitLogin=true;document.getElementById('lpass').value='';checkAdmin(r.data.user)}}
-async function forgot(e){e.preventDefault();let m=document.getElementById('lmsg');let email=document.getElementById('lemail').value.trim();
+$('lbtn').disabled=true;m.textContent='লগইন হচ্ছে…';
+let r=await sb.auth.signInWithPassword({email,password});$('lbtn').disabled=false;
+if(r.error)m.textContent='লগইন হয়নি: '+r.error.message;else{explicitLogin=true;$('lpass').value='';checkAdmin(r.data.user)}}
+async function forgot(e){e.preventDefault();let m=$('lmsg'),email=$('lemail').value.trim();
 if(!email){m.textContent='আগে ইমেইল লিখুন, তারপর আবার চাপুন';return}
 let r=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
-m.textContent=r.error?('মেইল যায়নি: '+r.error.message):'রিসেট লিংক ইমেইলে পাঠানো হয়েছে। লিংক খুলে নতুন পাসওয়ার্ড বসান।'}
-async function setNewPass(){let m=document.getElementById('rmsg');let password=document.getElementById('npass').value;
+m.textContent=r.error?('মেইল যায়নি: '+r.error.message):'রিসেট লিংক ইমেইলে পাঠানো হয়েছে।'}
+async function setNewPass(){let m=$('rmsg'),password=$('npass').value;
 if(password.length<8){m.textContent='কমপক্ষে ৮ অক্ষর দিন';return}
 let r=await sb.auth.updateUser({password});
-if(r.error)m.textContent='হয়নি: '+r.error.message;else{await sb.auth.signOut();history.replaceState(null,'',location.pathname);document.getElementById('resetbox').style.display='none';document.getElementById('loginbox').style.display='block';document.getElementById('lmsg').textContent='পাসওয়ার্ড বদল হয়েছে ✔ নতুন পাসওয়ার্ড দিয়ে লগইন করুন।'}}
-async function logout(e){e.preventDefault();await sb.auth.signOut();location.reload()}
-async function checkAdmin(user){if(!explicitLogin)return;let m=document.getElementById('lmsg');
+if(r.error)m.textContent='হয়নি: '+r.error.message;
+else{await sb.auth.signOut();history.replaceState(null,'',location.pathname);$('resetbox').style.display='none';$('loginbox').style.display='block';$('lmsg').textContent='পাসওয়ার্ড বদল হয়েছে ✔ নতুন পাসওয়ার্ড দিয়ে লগইন করুন।'}}
+async function logout(e){if(e)e.preventDefault();await sb.auth.signOut();location.reload()}
+async function checkAdmin(user){if(!explicitLogin)return;let m=$('lmsg');
 let r=await sb.rpc('is_admin');
-if(r.error||r.data!==true){m.textContent='এই অ্যাকাউন্ট অ্যাডমিন নয়। সেটআপ বাকি থাকলে ADMIN-SETUP.md দেখুন।';await sb.auth.signOut();return}
+if(r.error||r.data!==true){m.textContent='এই অ্যাকাউন্ট অ্যাডমিন নয়।';await sb.auth.signOut();return}
 showPanel(user)}
-function bnDate(s){if(!s)return'';let d=new Date(s);return isNaN(d)?'':d.toLocaleDateString('bn-BD',{day:'numeric',month:'short',year:'numeric'})}
-async function loadAccounts(){let box=document.getElementById('acctlist'),cnt=document.getElementById('acctcount');
-let r=await sb.rpc('admin_list_accounts');let rows=r.data,note='';
-if(r.error||!rows){let f=await sb.from('profiles').select('*').order('created_at',{ascending:false});
-if(f.error){cnt.textContent='মোট অ্যাকাউন্ট: জানা যায়নি';box.textContent='অ্যাকাউন্ট লোড হয়নি: '+f.error.message;return}
-rows=f.data||[];note='<p style="color:#8a6d00">ইমেইলসহ সব অ্যাকাউন্ট দেখতে supabase-auth-rls-setup.sql-এর ১০ নম্বর অংশ Supabase SQL Editor-এ চালান। এখন প্রোফাইল আছে এমন অ্যাকাউন্ট দেখাচ্ছে।</p>'}
-cnt.textContent='মোট অ্যাকাউন্ট: '+(rows.length).toLocaleString('bn-BD')+' জন';
-box.innerHTML=note+(rows.length?rows.map(a=>`<div style="background:#fff;border:1px solid #e4ddd2;border-radius:13px;padding:12px;margin:8px 0"><b>${esc(a.name||a.email||'নাম নেই')}</b>${a.provider?` <span style="color:#16703c">(${esc(a.provider=='google'?'Google':'ইমেইল')})</span>`:''}${a.email&&a.name?`<br>${esc(a.email)}`:''}${a.mobile?`<br>মোবাইল: ${esc(a.mobile)}`:''}${a.address?`<br>ঠিকানা: ${esc(a.address)}`:''}${a.created_at?`<br><span style="color:#666">অ্যাকাউন্ট খুলেছেন: ${esc(bnDate(a.created_at))}</span>`:''}${a.last_sign_in_at?`<br><span style="color:#666">শেষ লগইন: ${esc(bnDate(a.last_sign_in_at))}</span>`:''}</div>`).join(''):'কোনো অ্যাকাউন্ট নেই')}
 function showPanel(user){if(!user||loggedIn)return;loggedIn=true;
-document.getElementById('loginbox').style.display='none';document.getElementById('resetbox').style.display='none';
-document.getElementById('panel').style.display='block';document.getElementById('who').textContent=user.email||'';
-fillAdminProducts();loadAccounts();
-sb.from('products').select('*').then(r=>{if(r.data&&r.data.length){products=r.data.map(p=>({id:p.id,name:p.name}));fillAdminProducts()}});
-sb.from('orders').select('*').order('created_at',{ascending:false}).limit(50).then(r=>{adminlist.innerHTML=r.error?esc(r.error.message):(r.data||[]).map(o=>`<p>অর্ডার আইডি: ${esc(o.order_id)} • ${esc(o.customer_name)} • ${esc(o.product_name)} • ${esc(o.status)}</p>`).join('')||'অর্ডার নেই'})}
+$('loginbox').style.display='none';$('resetbox').style.display='none';$('panel').style.display='block';
+$('who').textContent=user.email||'';$('toplogout').innerHTML='<a href="#" onclick="logout(event)">লগআউট</a>';
+loadAll();loadSettings()}
+async function loadAll(){await Promise.all([loadProducts(),loadOrders(),loadAccounts()]);renderStats()}
+function renderStats(){let today=new Date().toDateString();
+let c=s=>orders.filter(o=>o.status==s).length;
+let low=products.filter(p=>p.stock!=null&&p.stock<=5).length;
+let priced=products.filter(p=>p.price).length;
+$('stats').innerHTML=[
+['মোট অর্ডার',orders.length],['নতুন অর্ডার',c('নতুন')],
+['আজকের অর্ডার',orders.filter(o=>new Date(o.created_at).toDateString()==today).length],
+['ডেলিভারি সম্পন্ন',c('ডেলিভারি সম্পন্ন')],['বাতিল',c('বাতিল')],
+['মোট অ্যাকাউন্ট',accounts.length],['মোট পণ্য',products.length],
+['দাম বসানো পণ্য',priced+' / '+products.length],['কম স্টক (≤৫)',low]
+].map(x=>`<div class="stat"><b>${typeof x[1]=='number'?bn(x[1]):esc(x[1])}</b><span>${x[0]}</span></div>`).join('');
+$('recent').innerHTML=orders.slice(0,5).map(orderCard).join('')||'অর্ডার নেই'}
+// ---- Products ----
+async function loadProducts(){let r=await sb.from('products').select('*').order('id');
+if(r.error){$('prodlist').textContent='পণ্য লোড হয়নি: '+r.error.message;return}
+products=r.data||[];renderProducts()}
+function renderProducts(){$('prodlist').innerHTML=products.length?products.map(p=>`<div class="card"><div class="row">
+${p.image_url?`<img class="thumb" src="${esc(p.image_url)}">`:'<div class="thumb"></div>'}
+<div><b>${esc(p.name)}</b> ${p.is_active===false?'<span class="badge warn">বন্ধ</span>':'<span class="badge">চালু</span>'}<br>
+${p.price?'৳'+bn(p.price)+(p.old_price?' <s class="muted">৳'+bn(p.old_price)+'</s>':''):'<span class="muted">দাম জানতে কল করুন</span>'}
+<br><span class="muted">স্টক: ${p.stock==null?'জানা নেই':bn(p.stock)}${p.category?' • '+esc(p.category):''}</span>
+${p.description?`<br><span class="muted">${esc(p.description)}</span>`:''}</div></div>
+<p class="row"><button class="btn ghost" onclick="editProduct(${p.id})">এডিট</button>
+<button class="btn ghost" onclick="toggleProduct(${p.id})">${p.is_active===false?'চালু করুন':'বন্ধ করুন'}</button>
+<button class="btn red" onclick="deleteProduct(${p.id})">মুছুন</button></p></div>`).join(''):'কোনো পণ্য নেই'}
+function resetPForm(){$('pid').value='';['pname','pprice','pold','pstock','pcat','pdesc','pimg','pfile'].forEach(i=>$(i).value='');
+$('pactive').checked=true;$('pprev').style.display='none';$('pformtitle').textContent='নতুন পণ্য যোগ করুন';$('pmsg').textContent=''}
+function editProduct(id){let p=products.find(x=>x.id==id);if(!p)return;
+$('pid').value=p.id;$('pname').value=p.name||'';$('pprice').value=p.price==null?'':p.price;
+$('pold').value=p.old_price==null?'':p.old_price;$('pstock').value=p.stock==null?'':p.stock;
+$('pcat').value=p.category||'';$('pdesc').value=p.description||'';$('pimg').value=p.image_url||'';
+$('pactive').checked=p.is_active!==false;$('pformtitle').textContent='পণ্য এডিট: '+p.name;
+if(p.image_url){$('pprev').src=p.image_url;$('pprev').style.display='block'}tab('prod')}
+document.addEventListener('change',e=>{if(e.target.id=='pfile'&&e.target.files[0]){$('pprev').src=URL.createObjectURL(e.target.files[0]);$('pprev').style.display='block'}});
+async function saveProduct(){let m=$('pmsg'),name=$('pname').value.trim();
+if(!name){m.textContent='পণ্যের নাম দিন';return}
+let num=id=>{let v=$(id).value.trim();return v===''?null:Number(v)};
+let row={name,price:num('pprice'),old_price:num('pold'),stock:num('pstock'),
+category:$('pcat').value.trim()||null,description:$('pdesc').value.trim()||null,
+image_url:$('pimg').value.trim()||null,is_active:$('pactive').checked};
+$('psave').disabled=true;m.textContent='সেভ হচ্ছে…';
+try{let f=$('pfile').files[0];
+if(f){if(f.size>10*1024*1024)throw new Error('ছবি ১০ MB-এর বেশি');
+let ext=(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+let path='products/'+Date.now()+'.'+ext;
+let up=await sb.storage.from('product-images').upload(path,f,{contentType:f.type||'image/jpeg'});
+if(up.error)throw up.error;
+row.image_url=sb.storage.from('product-images').getPublicUrl(path).data.publicUrl}
+let id=$('pid').value;
+let r=id?await sb.from('products').update(row).eq('id',id):await sb.from('products').insert(row);
+if(r.error&&/stock|category|is_active|old_price|column|schema cache/i.test(r.error.message||'')){
+let core={name:row.name,price:row.price,description:row.description,image_url:row.image_url};
+r=id?await sb.from('products').update(core).eq('id',id):await sb.from('products').insert(core);
+if(!r.error)m.textContent='সেভ হয়েছে, তবে স্টক/ক্যাটাগরির জন্য SQL-এর ১১ নম্বর অংশ চালান।'}
+if(r.error)throw r.error;
+if(!m.textContent.includes('১১'))m.textContent='সেভ হয়েছে ✔';
+resetPForm();await loadProducts();renderStats();
+}catch(e){m.textContent='সেভ হয়নি: '+(e.message||e)}
+$('psave').disabled=false}
+async function toggleProduct(id){let p=products.find(x=>x.id==id);if(!p)return;
+let r=await sb.from('products').update({is_active:p.is_active===false}).eq('id',id);
+if(r.error)alert('হয়নি: '+r.error.message+' (SQL ১১ নম্বর অংশ চালান)');else{await loadProducts();renderStats()}}
+async function deleteProduct(id){let p=products.find(x=>x.id==id);
+if(!confirm('“'+(p?p.name:id)+'” মুছে ফেলবেন?'))return;
+let r=await sb.from('products').delete().eq('id',id);
+if(r.error)alert('মোছা হয়নি: '+r.error.message);else{await loadProducts();renderStats()}}
+// ---- Orders ----
+async function loadOrders(){let r=await sb.from('orders').select('*').order('created_at',{ascending:false}).limit(500);
+if(r.error){$('ordlist').textContent='অর্ডার লোড হয়নি: '+r.error.message;return}
+orders=r.data||[];renderOrders();renderStats()}
+function orderCard(o){return `<div class="card"><b>অর্ডার আইডি: ${esc(o.order_id)}</b>
+<span class="badge">${esc(o.status||'নতুন')}</span>${o.user_id?' <span class="badge">অ্যাকাউন্ট</span>':' <span class="badge">গেস্ট</span>'}<br>
+${esc(o.customer_name)} • <a href="tel:${esc(o.mobile)}">${esc(o.mobile)}</a><br>
+পণ্য: ${esc(o.product_name)}${o.address?`<br>ঠিকানা: ${esc(o.address)}`:''}
+<br><span class="muted">${esc(bnDate(o.created_at))}</span>
+<p class="row"><select onchange="setStatus(${o.id},this.value)" style="margin:0">
+${STATUSES.map(s=>`<option ${s==o.status?'selected':''}>${s}</option>`).join('')}</select>
+<button class="btn red" style="flex:.5" onclick="deleteOrder(${o.id},'${esc(o.order_id)}')">মুছুন</button></p></div>`}
+function renderOrders(){let q=$('osearch').value.trim().toLowerCase(),f=$('ofilter').value;
+let list=orders.filter(o=>(!f||o.status==f)&&(!q||[o.order_id,o.customer_name,o.mobile,o.product_name,o.address].join(' ').toLowerCase().includes(q)));
+$('ocount').textContent='দেখাচ্ছে '+bn(list.length)+' / '+bn(orders.length)+' অর্ডার';
+$('ordlist').innerHTML=list.map(orderCard).join('')||'কোনো অর্ডার নেই'}
+async function setStatus(id,status){let r=await sb.from('orders').update({status}).eq('id',id);
+if(r.error)alert('স্ট্যাটাস বদল হয়নি: '+r.error.message);else{let o=orders.find(x=>x.id==id);if(o)o.status=status;renderOrders();renderStats()}}
+async function deleteOrder(id,oid){if(!confirm('অর্ডার '+oid+' মুছে ফেলবেন?'))return;
+let r=await sb.from('orders').delete().eq('id',id);
+if(r.error)alert('মোছা হয়নি: '+r.error.message);else{orders=orders.filter(o=>o.id!=id);renderOrders();renderStats()}}
+function exportCSV(){let head='order_id,customer_name,mobile,address,product_name,status,created_at\n';
+let body=orders.map(o=>[o.order_id,o.customer_name,o.mobile,o.address,o.product_name,o.status,o.created_at]
+.map(v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"').join(',')).join('\n');
+let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+head+body],{type:'text/csv'}));
+a.download='haur-orders.csv';a.click()}
+// ---- Accounts ----
+async function loadAccounts(){let r=await sb.rpc('admin_list_accounts');acctNote='';
+if(r.error||!r.data){let f=await sb.from('profiles').select('*').order('created_at',{ascending:false});
+if(f.error){$('acctcount').textContent='মোট অ্যাকাউন্ট: জানা যায়নি';$('acctlist').textContent='লোড হয়নি: '+f.error.message;return}
+accounts=f.data||[];acctNote='<p style="color:#8a6d00">ইমেইলসহ সব অ্যাকাউন্ট দেখতে SQL-এর ১০ নম্বর অংশ চালান।</p>'}
+else accounts=r.data;renderAccounts();renderStats()}
+function renderAccounts(){$('acctcount').textContent='মোট অ্যাকাউন্ট: '+bn(accounts.length)+' জন';
+let q=$('asearch').value.trim().toLowerCase();
+let list=accounts.filter(a=>!q||[a.name,a.email,a.mobile,a.address].join(' ').toLowerCase().includes(q));
+$('acctlist').innerHTML=acctNote+(list.length?list.map(a=>`<div class="card"><b>${esc(a.name||a.email||'নাম নেই')}</b>
+${a.provider?` <span class="badge">${esc(a.provider=='google'?'Google':'ইমেইল')}</span>`:''}
+${a.email&&a.name?`<br>${esc(a.email)}`:''}${a.mobile?`<br>মোবাইল: <a href="tel:${esc(a.mobile)}">${esc(a.mobile)}</a>`:''}
+${a.address?`<br>ঠিকানা: ${esc(a.address)}`:''}
+${a.created_at?`<br><span class="muted">অ্যাকাউন্ট খুলেছেন: ${esc(bnDate(a.created_at))}</span>`:''}
+${a.last_sign_in_at?`<br><span class="muted">শেষ লগইন: ${esc(bnDate(a.last_sign_in_at))}</span>`:''}</div>`).join(''):'কোনো অ্যাকাউন্ট নেই')}
+// ---- Settings ----
+async function loadSettings(){let r=await sb.from('shop_settings').select('*').eq('id',1).maybeSingle();
+if(r.error||!r.data){$('smsg').textContent='সেটিংস টেবিল নেই — SQL-এর ১১ নম্বর অংশ চালান।';return}
+let s=r.data;$('sname').value=s.shop_name||'';$('sphone').value=s.phone||'';
+$('snotice').value=s.notice||'';$('sdel').value=s.delivery_charge==null?'':s.delivery_charge}
+async function saveSettings(){let m=$('smsg');m.textContent='সেভ হচ্ছে…';
+let row={id:1,shop_name:$('sname').value.trim(),phone:$('sphone').value.trim(),
+notice:$('snotice').value.trim(),delivery_charge:$('sdel').value.trim()===''?null:Number($('sdel').value),
+updated_at:new Date().toISOString()};
+let r=await sb.from('shop_settings').upsert(row);
+m.textContent=r.error?('সেভ হয়নি: '+r.error.message+' (SQL ১১ নম্বর অংশ চালান)'):'সেটিংস সেভ হয়েছে ✔'}
+async function changePass(){let m=$('cmsg'),password=$('cpass').value;
+if(password.length<8){m.textContent='কমপক্ষে ৮ অক্ষর দিন';return}
+let r=await sb.auth.updateUser({password});
+m.textContent=r.error?('হয়নি: '+r.error.message):'পাসওয়ার্ড বদল হয়েছে ✔';if(!r.error)$('cpass').value=''}
 if(sb){let recovery=/type=recovery/.test(location.hash);
-// No auto-login from any saved session: only the password form above opens
-// the panel. A recovery link only shows the new-password form.
-sb.auth.onAuthStateChange(ev=>{if(ev=='PASSWORD_RECOVERY'||recovery){document.getElementById('loginbox').style.display='none';document.getElementById('resetbox').style.display='block'}})}
-// Back/forward cache must not resurrect an open panel without the password.
+sb.auth.onAuthStateChange(ev=>{if(ev=='PASSWORD_RECOVERY'||recovery){$('loginbox').style.display='none';$('resetbox').style.display='block'}})}
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 </script></body></html>

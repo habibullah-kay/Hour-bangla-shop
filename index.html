@@ -223,5 +223,6 @@ sb.auth.getSession().then(r=>{if(r.data.session)custShow(r.data.session.user)})}
 let taps=0;footname.onclick=()=>{if(++taps>=5)location.href='adminm.html'};
 if(location.hash=='#admin')location.href='adminm.html';
 if(location.hash=='#account')show('account');hero();render();upd();
-if(sb)sb.from('products').select('*').then(r=>{if(r.data&&r.data.length){products=r.data.map((p,i)=>({id:p.id,name:p.name||products[i%4].name,price:p.price,old_price:p.old_price||p.compare_price,img:p.image_url||(/ঘি|ghee/i.test(p.name||'')?products[1].img:/হালুয়া|halua/i.test(p.name||'')?products[2].img:/নাট|nut/i.test(p.name||'')?'':products[0].img),desc:p.description||''}));hero();render();upd()}});
+if(sb)sb.from('shop_settings').select('*').eq('id',1).maybeSingle().then(r=>{if(r.data&&r.data.phone){let ph=r.data.phone.replace(/[^0-9+]/g,'');document.querySelectorAll('a[href^="tel:"]').forEach(a=>a.href='tel:'+ph)}});
+if(sb)sb.from('products').select('*').then(r=>{if(r.data&&r.data.length){products=r.data.filter(p=>p.is_active!==false).map((p,i)=>({id:p.id,stock:p.stock,name:p.name||products[i%4].name,price:p.price,old_price:p.old_price||p.compare_price,img:p.image_url||(/ঘি|ghee/i.test(p.name||'')?products[1].img:/হালুয়া|halua/i.test(p.name||'')?products[2].img:/নাট|nut/i.test(p.name||'')?'':products[0].img),desc:p.description||''}));hero();render();upd()}});
 </script></body></html>

@@ -191,3 +191,34 @@ begin
 end $$;
 revoke all on function public.admin_list_accounts() from public, anon;
 grant execute on function public.admin_list_accounts() to authenticated;
+
+-- 11) Full admin panel: product stock/category/active + shop settings.
+alter table public.products add column if not exists stock integer;
+alter table public.products add column if not exists old_price numeric;
+alter table public.products add column if not exists category text;
+alter table public.products add column if not exists is_active boolean not null default true;
+create table if not exists public.shop_settings (
+  id integer primary key check (id = 1),
+  shop_name text, phone text, notice text,
+  delivery_charge numeric,
+  updated_at timestamptz not null default now()
+);
+alter table public.shop_settings enable row level security;
+do $$
+declare r record;
+begin
+  for r in select policyname from pg_policies
+           where schemaname='public' and tablename='shop_settings'
+  loop execute format('drop policy if exists %I on public.shop_settings', r.policyname); end loop;
+end $$;
+create policy "settings public read" on public.shop_settings
+  for select to anon, authenticated using (true);
+create policy "settings admin insert" on public.shop_settings
+  for insert to authenticated with check (public.is_admin());
+create policy "settings admin update" on public.shop_settings
+  for update to authenticated using (public.is_admin()) with check (public.is_admin());
+grant select on public.shop_settings to anon, authenticated;
+grant insert, update on public.shop_settings to authenticated;
+insert into public.shop_settings (id, shop_name, phone)
+values (1, 'Haur Bangla Shop', '01929-837040')
+on conflict (id) do nothing;
