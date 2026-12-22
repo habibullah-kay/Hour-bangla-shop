@@ -25,7 +25,7 @@ label{font-size:13px;color:#555;font-weight:600}
 <p class="row"><a href="index.html">← শপে ফিরুন</a><span style="text-align:right" id="toplogout"></span></p>
 <h2>অ্যাডমিন প্যানেল</h2>
 <section id="loginbox" class="card">
-<p>প্রতিবার অ্যাডমিন ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।</p>
+<p>অ্যাডমিন ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন। রিফ্রেশে লগইন থাকবে; ৫ মিনিটের বেশি ট্যাব থেকে দূরে থাকলে আবার পাসওয়ার্ড লাগবে।</p>
 <input id="lemail" type="email" autocomplete="username" placeholder="ইমেইল">
 <input id="lpass" type="password" autocomplete="current-password" placeholder="পাসওয়ার্ড">
 <button class="bigbtn" id="lbtn" onclick="login()">লগইন</button>
@@ -107,15 +107,13 @@ label{font-size:13px;color:#555;font-weight:600}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
 const SUPA_URL='https://plgnrmiakyzdoeiaargs.supabase.co';
 const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsZ25ybWlha3l6ZG9laWFhcmdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MzAwNzQsImV4cCI6MjExMTIwNjA3NH0.tAN4-QA0Ltp0yfKc3k7_yrsnPFAuDBmWKrnO_Dechvg';
-// Session persists in sessionStorage (this tab only): a refresh keeps the
-// admin logged in, closing the tab clears it, and leaving the tab locks
-// (visibilitychange handler at the bottom signs out). The shop's own
-// localStorage session is separate and untouched.
+// Session persists in localStorage under its own key: refresh, reopening
+// and brief tab switches keep the admin logged in. It locks only after
+// 5+ minutes hidden/away, or on explicit logout (bottom of file). The
+// shop's own customer session is separate and untouched.
 const sb=window.supabase?supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:true,storage:window.localStorage,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'haur-admin-session'}}):null;
 let loggedIn=false,explicitLogin=false,products=[],orders=[],accounts=[],acctNote='';
-// pendingOps: saves in flight. Leaving the tab must not kill them (see lock
-// code at the bottom): the panel hides at once, sign-out waits for the save.
-let pendingOps=0,lockPending=false,sessionGen=0,orderFilter='',savingOrders={};
+let sessionGen=0,orderFilter='',savingOrders={};
 const STATUSES=['নতুন','নিশ্চিত','প্যাকিং','পাঠানো','ডেলিভারি সম্পন্ন','বাতিল'];
 const $=id=>document.getElementById(id);
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -123,12 +121,12 @@ function bn(n){return Number(n||0).toLocaleString('bn-BD')}
 function bnDate(s){if(!s)return'';let d=new Date(s);return isNaN(d)?'':d.toLocaleString('bn-BD',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})}
 function tab(t){['dash','prod','ord','acct','set'].forEach(x=>$('t-'+x).style.display=x==t?'block':'none');
 document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));window.scrollTo(0,0)}
-async function login(){let m=$('lmsg');if(lockPending&&pendingOps>0){m.textContent='আগের সেভ শেষ হচ্ছে, একটু অপেক্ষা করুন…';return}if(!sb){m.textContent='Supabase সংযোগ নেই';return}
+async function login(){let m=$('lmsg');if(!sb){m.textContent='Supabase সংযোগ নেই';return}
 let email=$('lemail').value.trim(),password=$('lpass').value;
 if(!email||!password){m.textContent='ইমেইল ও পাসওয়ার্ড দিন';return}
 $('lbtn').disabled=true;m.textContent='লগইন হচ্ছে…';
 let r=await sb.auth.signInWithPassword({email,password});$('lbtn').disabled=false;
-if(r.error)m.textContent='লগইন হয়নি: '+r.error.message;else{explicitLogin=true;$('lpass').value='';checkAdmin(r.data.user)}}
+if(r.error)m.textContent='লগইন হয়নি: '+r.error.message;else{explicitLogin=true;clearHiddenStamp();$('lpass').value='';checkAdmin(r.data.user)}}
 async function forgot(e){e.preventDefault();let m=$('lmsg'),email=$('lemail').value.trim();
 if(!email){m.textContent='আগে ইমেইল লিখুন, তারপর আবার চাপুন';return}
 let r=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
@@ -138,12 +136,12 @@ if(password.length<8){m.textContent='কমপক্ষে ৮ অক্ষর �
 let r=await sb.auth.updateUser({password});
 if(r.error)m.textContent='হয়নি: '+r.error.message;
 else{await sb.auth.signOut();history.replaceState(null,'',location.pathname);$('resetbox').style.display='none';$('loginbox').style.display='block';$('lmsg').textContent='পাসওয়ার্ড বদল হয়েছে ✔ নতুন পাসওয়ার্ড দিয়ে লগইন করুন।'}}
-async function logout(e){if(e)e.preventDefault();await sb.auth.signOut();location.reload()}
+async function logout(e){if(e)e.preventDefault();clearHiddenStamp();await sb.auth.signOut();location.reload()}
 async function checkAdmin(user){if(!explicitLogin)return;let m=$('lmsg');
 let r=await sb.rpc('is_admin');
 if(r.error||r.data!==true){m.textContent='এই অ্যাকাউন্ট অ্যাডমিন নয়।';await sb.auth.signOut();return}
 showPanel(user)}
-function showPanel(user){if(!user||loggedIn||!explicitLogin||lockPending)return;loggedIn=true;renderFilter();
+function showPanel(user){if(!user||loggedIn||!explicitLogin)return;loggedIn=true;renderFilter();
 $('loginbox').style.display='none';$('resetbox').style.display='none';$('panel').style.display='block';
 $('who').textContent=user.email||'';$('toplogout').innerHTML='<a href="#" onclick="logout(event)">লগআউট</a>';
 loadAll();loadSettings()}
@@ -188,7 +186,7 @@ let num=id=>{let v=$(id).value.trim();return v===''?null:Number(v)};
 let row={name,price:num('pprice'),old_price:num('pold'),stock:num('pstock'),
 category:$('pcat').value.trim()||null,description:$('pdesc').value.trim()||null,
 image_url:$('pimg').value.trim()||null,is_active:$('pactive').checked};
-$('psave').disabled=true;m.textContent='সেভ হচ্ছে…';pendingOps++;
+$('psave').disabled=true;m.textContent='সেভ হচ্ছে…';
 try{let f=$('pfile').files[0];
 if(f){if(f.size>10*1024*1024)throw new Error('ছবি ১০ MB-এর বেশি');
 let ext=(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
@@ -206,7 +204,7 @@ if(r.error)throw r.error;
 if(!m.textContent.includes('১১'))m.textContent='সেভ হয়েছে ✔';
 resetPForm();await loadProducts();renderStats();
 }catch(e){m.textContent='সেভ হয়নি: '+(e.message||e)}
-pendingOps--;$('psave').disabled=false;maybeLockAfterSave()}
+$('psave').disabled=false}
 async function toggleProduct(id){let p=products.find(x=>x.id==id);if(!p)return;
 let r=await sb.from('products').update({is_active:p.is_active===false}).eq('id',id);
 if(r.error)alert('হয়নি: '+r.error.message+' (SQL ১১ নম্বর অংশ চালান)');else{await loadProducts();renderStats()}}
@@ -251,7 +249,7 @@ return {ok:r.ok,status:r.status,body}}
 async function setStatus(oid,status){oid=String(oid);
 let cur=orders.find(x=>String(x.order_id)==oid);
 if(savingOrders[oid]||(cur&&cur.status==status))return;
-savingOrders[oid]=status;pendingOps++;
+savingOrders[oid]=status;
 document.querySelectorAll(`[data-stbtn="${oid}"]`).forEach(b=>b.disabled=true);
 saveMsg(oid,'সেভ হচ্ছে… অপেক্ষা করুন');
 let done=false,err='';
@@ -278,17 +276,16 @@ let v=await restFetch('/rest/v1/orders?select=status&order_id=eq.'+encodeURIComp
 if(v.ok&&Array.isArray(v.body)&&v.body.length&&v.body[0].status!=status){
 done=false;err='ডাটাবেসে এখনো আগের স্ট্যাটাস: '+v.body[0].status}}
 }catch(e){err=e&&e.message?e.message:String(e)}
-delete savingOrders[oid];pendingOps--;
+delete savingOrders[oid];
 if(done){if(cur)cur.status=status;
-if(loggedIn&&!lockPending){renderOrders();renderStats();
+if(loggedIn){renderOrders();renderStats();
 saveMsg(oid,'সেভ হয়েছে ✔ স্ট্যাটাস: '+status)}}
-else if(loggedIn&&!lockPending){renderOrders();renderStats();
-saveMsg(oid,'সেভ হয়নি: '+err,true)}
-maybeLockAfterSave()}
-async function deleteOrder(oid){if(!confirm('অর্ডার '+oid+' মুছে ফেলবেন?'))return;pendingOps++;
-let r=await sb.from('orders').delete().eq('order_id',String(oid)).select('order_id');pendingOps--;
+else if(loggedIn){renderOrders();renderStats();
+saveMsg(oid,'সেভ হয়নি: '+err,true)}}
+async function deleteOrder(oid){if(!confirm('অর্ডার '+oid+' মুছে ফেলবেন?'))return;
+let r=await sb.from('orders').delete().eq('order_id',String(oid)).select('order_id');
 if(r.error||!r.data||!r.data.length){alert('মোছা হয়নি: '+(r.error?r.error.message:'কোনো অর্ডার মোছা হয়নি'));await loadOrders()}
-else{orders=orders.filter(o=>String(o.order_id)!=String(oid));renderOrders();renderStats()}maybeLockAfterSave()}
+else{orders=orders.filter(o=>String(o.order_id)!=String(oid));renderOrders();renderStats()}}
 function exportCSV(){let head='order_id,customer_name,mobile,address,product_name,status,created_at\n';
 let body=orders.map(o=>[o.order_id,o.customer_name,o.mobile,o.address,o.product_name,o.status,o.created_at]
 .map(v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"').join(',')).join('\n');
@@ -326,80 +323,59 @@ let r=await sb.auth.updateUser({password});
 m.textContent=r.error?('হয়নি: '+r.error.message):'পাসওয়ার্ড বদল হয়েছে ✔';if(!r.error)$('cpass').value=''}
 if(sb){let recovery=/type=recovery/.test(location.hash);
 sb.auth.onAuthStateChange(ev=>{if(ev=='PASSWORD_RECOVERY'||recovery){$('loginbox').style.display='none';$('resetbox').style.display='block'}})}
-// Leaving the tab/app locks admin; REFRESH does not.
-//  - Session lives in sessionStorage, so reload restores it (restoreAdmin
-//    below) and closing the tab clears it.
-//  - visibilitychange hidden (tab/app switch, screen off): panel hides at
-//    once, sign-out completes ~0.9s later. The short delay matters: some
-//    browsers fire hidden while unloading for a refresh, and pagehide then
-//    cancels the pending lock so the refresh keeps the session. Returning
-//    to the tab before the delay ends locks immediately instead.
-//  - pagehide alone (refresh/close/navigate) never locks: refresh keeps
-//    the session, close clears sessionStorage, and navigating away in the
-//    same tab sets a flag so coming back (not via reload) locks.
-//  - A save in flight must land first: sign-out waits for pendingOps, the
-//    keepalive fetch in setStatus survives hide/refresh/close.
-// Image picker is part of admin work, so a hide caused by choosing a
-// product photo does not lock.
+// Admin lock, kept deliberately simple (the clever versions kept locking
+// on refresh on mobile Chrome):
+//  - Session persists in localStorage, so REFRESH always stays logged in.
+//  - Leaving the tab does nothing at once. We only stamp when the page
+//    went hidden/away; coming back within 5 minutes stays logged in.
+//  - Away 5+ minutes (hidden, closed, or another page) -> sign out and
+//    require the password again. Explicit logout locks immediately.
+//  - Choosing a product photo is admin work, so it never stamps.
+const LOCK_AFTER_MS=5*60*1000,HIDDEN_KEY='haur-admin-hidden-at';
 let filePicking=false,lockTimer=null;
 document.addEventListener('click',e=>{if(e.target&&e.target.id=='pfile')filePicking=true},true);
 document.addEventListener('change',e=>{if(e.target&&e.target.id=='pfile')setTimeout(()=>{filePicking=false},300)});
 window.addEventListener('focus',()=>{setTimeout(()=>{filePicking=false},600)});
-function hidePanelForLock(){
-$('panel').style.display='none';$('resetbox').style.display='none';$('loginbox').style.display='block';
-$('lpass').value='';
-$('lmsg').textContent='ট্যাব থেকে বের হয়েছিলেন — আবার পাসওয়ার্ড দিয়ে লগইন করুন।'}
-function finishLock(){
-if(lockTimer){clearTimeout(lockTimer);lockTimer=null}
-if(pendingOps>0){lockPending=true;hidePanelForLock();return}
-lockPending=false;sessionGen++;
-loggedIn=false;explicitLogin=false;products=[];orders=[];accounts=[];acctNote='';savingOrders={};
-hidePanelForLock();
-$('who').textContent='';$('toplogout').innerHTML='';
-['stats','recent','prodlist','ordlist','acctlist','ofilter'].forEach(id=>{let el=$(id);if(el)el.innerHTML=''});
-try{localStorage.removeItem('haur-admin-nav-away')}catch(e){}
-if(sb)sb.auth.signOut({scope:'local'}).catch(()=>{})}
-function requestLock(){
-if(filePicking||(!loggedIn&&!explicitLogin))return;
-lockPending=true;hidePanelForLock();
+function hiddenStamp(){try{return parseInt(localStorage.getItem(HIDDEN_KEY)||'0',10)||0}catch(e){return 0}}
+function clearHiddenStamp(){try{localStorage.removeItem(HIDDEN_KEY)}catch(e){}
+if(lockTimer){clearTimeout(lockTimer);lockTimer=null}}
+function stampHidden(){
+if(filePicking||!(loggedIn||explicitLogin))return;
+try{localStorage.setItem(HIDDEN_KEY,String(Date.now()))}catch(e){}
 if(lockTimer)clearTimeout(lockTimer);
 lockTimer=setTimeout(()=>{lockTimer=null;
-if(document.visibilityState=='hidden')finishLock()},3000)}
-function maybeLockAfterSave(){if(lockPending&&pendingOps==0&&!lockTimer)finishLock()}
+if(document.visibilityState=='hidden')lockAdmin()},LOCK_AFTER_MS)}
+function lockAdmin(){
+clearHiddenStamp();sessionGen++;
+loggedIn=false;explicitLogin=false;products=[];orders=[];accounts=[];acctNote='';savingOrders={};
+$('panel').style.display='none';$('resetbox').style.display='none';$('loginbox').style.display='block';
+$('lpass').value='';$('who').textContent='';$('toplogout').innerHTML='';
+['stats','recent','prodlist','ordlist','acctlist','ofilter'].forEach(id=>{let el=$(id);if(el)el.innerHTML=''});
+$('lmsg').textContent='৫ মিনিটের বেশি দূরে ছিলেন — আবার পাসওয়ার্ড দিয়ে লগইন করুন।';
+if(sb)sb.auth.signOut({scope:'local'}).catch(()=>{})}
+function checkHiddenTooLong(){
+let at=hiddenStamp();
+if(at&&Date.now()-at>=LOCK_AFTER_MS){lockAdmin();return true}
+clearHiddenStamp();return false}
 document.addEventListener('visibilitychange',()=>{
-if(document.visibilityState=='hidden')requestLock();
-else if(lockPending)finishLock()});
-window.addEventListener('pagehide',()=>{
-// Unloading: refresh must keep the session, so cancel any lock the
-// hidden event just scheduled. The flag distinguishes coming back from
-// another page in this tab (lock) from a reload (stay logged in).
-if(lockTimer){clearTimeout(lockTimer);lockTimer=null}
-try{localStorage.setItem('haur-admin-nav-away',String(Date.now()))}catch(e){}});
-window.addEventListener('pageshow',e=>{
-// Back/forward cache restore after leaving this page: lock, unless the
-// leave was only the file picker.
-if(e.persisted&&!filePicking&&(loggedIn||explicitLogin))finishLock()});
-// Restore the session after a refresh (no password). Coming back from
-// another page in the same tab, or a fresh tab, requires the password.
+if(document.visibilityState=='hidden')stampHidden();
+else checkHiddenTooLong()});
+// pagehide fires on refresh too: only stamp, never sign out here. The
+// next load restores the session unless the stamp is 5+ minutes old.
+window.addEventListener('pagehide',stampHidden);
+window.addEventListener('pageshow',e=>{if(e.persisted)checkHiddenTooLong()});
+// Restore the persisted session on load (refresh/reopen: no password),
+// unless the admin was away for 5+ minutes.
 (async function restoreAdmin(){
 if(!sb||/type=recovery/.test(location.hash))return;
-let navType='navigate';
-try{let nav=performance.getEntriesByType('navigation')[0];if(nav)navType=nav.type}catch(e){}
-let awayAt=0;
-try{awayAt=parseInt(localStorage.getItem('haur-admin-nav-away')||'0',10)||0;
-localStorage.removeItem('haur-admin-nav-away')}catch(e){}
-// Mobile Chrome often reports a refresh as 'navigate', not 'reload', and
-// the unload can take a while: any return within 20s of pagehide is a
-// refresh, not leaving. Only a later same-tab return locks.
 let r=await sb.auth.getSession();
-let hasSession=!!(r&&r.data&&r.data.session);
-// Restore ONLY for a refresh: reload, or pagehide moments ago (mobile
-// Chrome reports refresh as 'navigate'). A stale/no flag means the tab
-// was closed or left, so lock even though localStorage kept the session.
-let isRefresh=navType=='reload'||(awayAt&&(Date.now()-awayAt)<=20000);
-if(hasSession&&!isRefresh){
-await sb.auth.signOut({scope:'local'}).catch(()=>{});
-$('lmsg').textContent='আবার পাসওয়ার্ড দিয়ে লগইন করুন।';return}
 let user=r&&r.data&&r.data.session&&r.data.session.user;
-if(user){explicitLogin=true;checkAdmin(user)}})();
+if(!user){clearHiddenStamp();return}
+let at=hiddenStamp();
+if(at&&Date.now()-at>=LOCK_AFTER_MS){
+clearHiddenStamp();
+await sb.auth.signOut({scope:'local'}).catch(()=>{});
+$('lmsg').textContent='৫ মিনিটের বেশি দূরে ছিলেন — আবার পাসওয়ার্ড দিয়ে লগইন করুন।';return}
+clearHiddenStamp();
+explicitLogin=true;checkAdmin(user)})();
 </script></body></html>
