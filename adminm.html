@@ -1,0 +1,36 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>অ্যাডমিন — হাওর বাংলা শপ</title><meta name="robots" content="noindex,nofollow">
+<style>@import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap');*{box-sizing:border-box}body{margin:0 auto;max-width:560px;font-family:'Hind Siliguri',system-ui,sans-serif;background:#f7faf5;color:#20242b;padding:18px}h2{text-align:center}input,select{width:100%;padding:13px;margin:7px 0;border:1px solid #e4ddd2;border-radius:11px;background:#fff;font-family:inherit}.bigbtn{width:100%;background:#16703c;color:#fff;border:0;padding:14px;border-radius:24px;font-weight:700;font-family:inherit}a{color:#16703c}</style></head><body>
+<p><a href="index.html">← শপে ফিরুন</a></p>
+<h2>অ্যাডমিন</h2>
+<h3>পণ্যের ছবি আপলোড</h3>
+<select id="uprod" style="width:100%;padding:13px;margin:7px 0;border:1px solid #e4ddd2;border-radius:11px;background:#fff;font-family:inherit"></select>
+<input id="ufile" type="file" accept="image/*">
+<img id="uprev" style="display:none;width:100%;max-height:240px;object-fit:cover;border-radius:13px;margin:7px 0">
+<button class="bigbtn" id="ubtn" onclick="uploadImg()">ছবি আপলোড করুন</button>
+<p id="umsg"></p>
+<details><summary>প্রথমবার সেটআপ (Supabase SQL)</summary><p>Supabase Dashboard → SQL Editor-এ রিপোর <b>supabase-storage-setup.sql</b> ফাইলের SQL একবার চালান। এতে <b>product-images</b> বাকেট তৈরি হবে।</p></details>
+<h3>অর্ডার</h3><div id="adminlist">লোড হচ্ছে…</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+let products=[{name:'মধু (Honey)'},{name:'ঘি (Ghee)'},{name:'শাহী হালুয়া'},{name:'হানি নাট (Honey Nut)'}];
+const sb=window.supabase?supabase.createClient('https://plgnrmiakyzdoeiaargs.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsZ25ybWlha3l6ZG9laWFhcmdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MzAwNzQsImV4cCI6MjExMTIwNjA3NH0.tAN4-QA0Ltp0yfKc3k7_yrsnPFAuDBmWKrnO_Dechvg'):null;
+function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function fillAdminProducts(){let sel=document.getElementById('uprod');sel.innerHTML=products.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('')}
+document.addEventListener('change',e=>{if(e.target.id=='ufile'&&e.target.files[0]){let im=document.getElementById('uprev');im.src=URL.createObjectURL(e.target.files[0]);im.style.display='block'}});
+async function uploadImg(){let msg=document.getElementById('umsg'),btn=document.getElementById('ubtn');let f=document.getElementById('ufile').files[0];let p=products[+document.getElementById('uprod').value];
+if(!sb){msg.textContent='Supabase সংযোগ নেই';return} if(!f){msg.textContent='আগে ছবি বাছুন';return} if(!p||p.id==null){msg.textContent='পণ্য লোড হয়নি, একটু পরে আবার চেষ্টা করুন';return}
+if(f.size>10*1024*1024){msg.textContent='ছবি ১০ MB-এর বেশি, ছোট ছবি দিন';return}
+btn.disabled=true;msg.textContent='আপলোড হচ্ছে…';
+try{let ext=(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';let path='products/'+p.id+'-'+Date.now()+'.'+ext;
+let up=await sb.storage.from('product-images').upload(path,f,{contentType:f.type||'image/jpeg',upsert:false});
+if(up.error)throw up.error;
+let url=sb.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+let r=await sb.from('products').update({image_url:url}).eq('id',p.id);
+if(r.error)throw r.error;
+msg.textContent='ছবি আপলোড হয়েছে ✔';document.getElementById('ufile').value='';
+}catch(e){msg.textContent='আপলোড হয়নি: '+(e.message||e)}
+btn.disabled=false}
+fillAdminProducts();
+if(sb){sb.from('products').select('*').then(r=>{if(r.data&&r.data.length){products=r.data.map(p=>({id:p.id,name:p.name}));fillAdminProducts()}});
+sb.from('orders').select('*').order('created_at',{ascending:false}).limit(50).then(r=>{adminlist.innerHTML=r.error?esc(r.error.message):(r.data||[]).map(o=>`<p>${esc(o.order_id)} • ${esc(o.customer_name)} • ${esc(o.product_name)} • ${esc(o.status)}</p>`).join('')||'অর্ডার নেই'})}
+</script></body></html>
