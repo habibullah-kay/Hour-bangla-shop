@@ -142,7 +142,7 @@ let products=[
 {name:'হানি নাট (Honey Nut)',img:'',desc:'১৫টি উপাদান'}];
 let cart=[];
 let wish=[];try{wish=JSON.parse(localStorage.getItem('haur-wish')||'[]')}catch(e){}
-const sb=window.supabase?supabase.createClient('https://plgnrmiakyzdoeiaargs.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsZ25ybWlha3l6ZG9laWFhcmdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MzAwNzQsImV4cCI6MjExMTIwNjA3NH0.tAN4-QA0Ltp0yfKc3k7_yrsnPFAuDBmWKrnO_Dechvg'):null;
+const sb=window.supabase?supabase.createClient('https://plgnrmiakyzdoeiaargs.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsZ25ybWlha3l6ZG9laWFhcmdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MzAwNzQsImV4cCI6MjExMTIwNjA3NH0.tAN4-QA0Ltp0yfKc3k7_yrsnPFAuDBmWKrnO_Dechvg',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
 function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 
 function kind(p){let n=(p.name||'').toLowerCase();return /ঘি|ghee/.test(n)?'ghee':/হালুয়া|halua/.test(n)?'halua':/নাট|nut/.test(n)?'nut':'honey'}
@@ -184,9 +184,12 @@ trackmsg.textContent=r.data&&r.data.length?r.data.filter(o=>String(o.order_id)==
 let custUser=null;
 async function custLogout(e){e.preventDefault();await sb.auth.signOut();location.reload()}
 async function custShow(user){if(!user)return;custUser=user;authbox.style.display='none';custbox.style.display='block';
-cwho.textContent=user.email||'';menuHello.textContent='Hello,';menuAuth.textContent=user.user_metadata?.name||user.email||'My Account';menuAuth.href='#account';menuAuth.onclick=e=>{e.preventDefault();closeMenu();show('account')};
+cwho.textContent=user.email||'';menuHello.textContent='Hello,';let gname=user.user_metadata?.full_name||user.user_metadata?.name||'';menuAuth.textContent=gname||user.email||'My Account';menuAuth.href='#account';menuAuth.onclick=e=>{e.preventDefault();closeMenu();show('account')};
+try{if(localStorage.getItem('haur-after-login')=='account'){localStorage.removeItem('haur-after-login');show('account')}}catch(e){}
 let pr=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();
-let d=(pr.data)||{};pname.value=d.name||user.user_metadata?.name||'';pmobile.value=d.mobile||user.user_metadata?.mobile||'';paddr.value=d.address||'';
+if(!pr.data){let ins=await sb.from('profiles').upsert({id:user.id,name:gname,mobile:user.user_metadata?.mobile||''},{onConflict:'id',ignoreDuplicates:true});if(ins.error)pmsg.textContent='অ্যাকাউন্ট সেভ হয়নি: '+ins.error.message;else pr=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle()}
+else if(!pr.data.name&&gname){await sb.from('profiles').update({name:gname}).eq('id',user.id);pr.data.name=gname}
+let d=(pr.data)||{};pname.value=d.name||gname||'';pmobile.value=d.mobile||user.user_metadata?.mobile||'';paddr.value=d.address||'';
 if(pname.value)nm.value=pname.value;if(pmobile.value)mb.value=pmobile.value;if(paddr.value)ad.value=paddr.value;
 loadMyOrders()}
 async function saveProfile(){if(!custUser)return;
