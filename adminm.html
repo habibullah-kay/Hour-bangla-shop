@@ -4,7 +4,7 @@
 <p><a href="index.html">← শপে ফিরুন</a></p>
 <h2>অ্যাডমিন</h2>
 <section id="loginbox">
-<p>অ্যাডমিন ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।</p>
+<p>প্রতিবার অ্যাডমিন ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।</p>
 <input id="lemail" type="email" autocomplete="username" placeholder="ইমেইল">
 <input id="lpass" type="password" autocomplete="current-password" placeholder="পাসওয়ার্ড">
 <button class="bigbtn" id="lbtn" onclick="login()">লগইন</button>
@@ -30,7 +30,9 @@
 </section>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
 let products=[{name:'মধু (Honey)'},{name:'ঘি (Ghee)'},{name:'শাহী হালুয়া'},{name:'হানি নাট (Honey Nut)'}];
-const sb=window.supabase?supabase.createClient('https://plgnrmiakyzdoeiaargs.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsZ25ybWlha3l6ZG9laWFhcmdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MzAwNzQsImV4cCI6MjExMTIwNjA3NH0.tAN4-QA0Ltp0yfKc3k7_yrsnPFAuDBmWKrnO_Dechvg'):null;
+// Admin session is memory-only: never reuse/save the shop login, so every
+// opening of this page asks for the admin password again.
+const sb=window.supabase?supabase.createClient('https://plgnrmiakyzdoeiaargs.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsZ25ybWlha3l6ZG9laWFhcmdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MzAwNzQsImV4cCI6MjExMTIwNjA3NH0.tAN4-QA0Ltp0yfKc3k7_yrsnPFAuDBmWKrnO_Dechvg',{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'haur-admin-memory-only'}}):null;
 function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function fillAdminProducts(){let sel=document.getElementById('uprod');sel.innerHTML=products.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('')}
 document.addEventListener('change',e=>{if(e.target.id=='ufile'&&e.target.files[0]){let im=document.getElementById('uprev');im.src=URL.createObjectURL(e.target.files[0]);im.style.display='block'}});
@@ -47,14 +49,14 @@ if(r.error)throw r.error;
 msg.textContent='ছবি আপলোড হয়েছে ✔';document.getElementById('ufile').value='';
 }catch(e){msg.textContent='আপলোড হয়নি: '+(e.message||e)}
 btn.disabled=false}
-let loggedIn=false;
+let loggedIn=false,explicitLogin=false;
 async function login(){let m=document.getElementById('lmsg');if(!sb){m.textContent='Supabase সংযোগ নেই';return}
 let email=document.getElementById('lemail').value.trim(),password=document.getElementById('lpass').value;
 if(!email||!password){m.textContent='ইমেইল ও পাসওয়ার্ড দিন';return}
 document.getElementById('lbtn').disabled=true;m.textContent='লগইন হচ্ছে…';
 let r=await sb.auth.signInWithPassword({email,password});
 document.getElementById('lbtn').disabled=false;
-if(r.error)m.textContent='লগইন হয়নি: '+r.error.message;else checkAdmin(r.data.user)}
+if(r.error)m.textContent='লগইন হয়নি: '+r.error.message;else{explicitLogin=true;document.getElementById('lpass').value='';checkAdmin(r.data.user)}}
 async function forgot(e){e.preventDefault();let m=document.getElementById('lmsg');let email=document.getElementById('lemail').value.trim();
 if(!email){m.textContent='আগে ইমেইল লিখুন, তারপর আবার চাপুন';return}
 let r=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
@@ -62,9 +64,9 @@ m.textContent=r.error?('মেইল যায়নি: '+r.error.message):'র
 async function setNewPass(){let m=document.getElementById('rmsg');let password=document.getElementById('npass').value;
 if(password.length<8){m.textContent='কমপক্ষে ৮ অক্ষর দিন';return}
 let r=await sb.auth.updateUser({password});
-if(r.error)m.textContent='হয়নি: '+r.error.message;else{m.textContent='পাসওয়ার্ড বদল হয়েছে ✔';history.replaceState(null,'',location.pathname);let u=await sb.auth.getUser();checkAdmin(u.data.user)}}
+if(r.error)m.textContent='হয়নি: '+r.error.message;else{await sb.auth.signOut();history.replaceState(null,'',location.pathname);document.getElementById('resetbox').style.display='none';document.getElementById('loginbox').style.display='block';document.getElementById('lmsg').textContent='পাসওয়ার্ড বদল হয়েছে ✔ নতুন পাসওয়ার্ড দিয়ে লগইন করুন।'}}
 async function logout(e){e.preventDefault();await sb.auth.signOut();location.reload()}
-async function checkAdmin(user){let m=document.getElementById('lmsg');
+async function checkAdmin(user){if(!explicitLogin)return;let m=document.getElementById('lmsg');
 let r=await sb.rpc('is_admin');
 if(r.error||r.data!==true){m.textContent='এই অ্যাকাউন্ট অ্যাডমিন নয়। সেটআপ বাকি থাকলে ADMIN-SETUP.md দেখুন।';await sb.auth.signOut();return}
 showPanel(user)}
@@ -75,6 +77,9 @@ fillAdminProducts();
 sb.from('products').select('*').then(r=>{if(r.data&&r.data.length){products=r.data.map(p=>({id:p.id,name:p.name}));fillAdminProducts()}});
 sb.from('orders').select('*').order('created_at',{ascending:false}).limit(50).then(r=>{adminlist.innerHTML=r.error?esc(r.error.message):(r.data||[]).map(o=>`<p>অর্ডার আইডি: ${esc(o.order_id)} • ${esc(o.customer_name)} • ${esc(o.product_name)} • ${esc(o.status)}</p>`).join('')||'অর্ডার নেই'})}
 if(sb){let recovery=/type=recovery/.test(location.hash);
-sb.auth.onAuthStateChange((ev,session)=>{if(ev=='PASSWORD_RECOVERY'||recovery){document.getElementById('loginbox').style.display='none';document.getElementById('resetbox').style.display='block'}else if(session&&!loggedIn)checkAdmin(session.user)});
-sb.auth.getSession().then(r=>{if(r.data.session&&!recovery&&!loggedIn)checkAdmin(r.data.session.user)})}
+// No auto-login from any saved session: only the password form above opens
+// the panel. A recovery link only shows the new-password form.
+sb.auth.onAuthStateChange(ev=>{if(ev=='PASSWORD_RECOVERY'||recovery){document.getElementById('loginbox').style.display='none';document.getElementById('resetbox').style.display='block'}})}
+// Back/forward cache must not resurrect an open panel without the password.
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 </script></body></html>
